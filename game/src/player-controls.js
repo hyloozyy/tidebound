@@ -3,12 +3,7 @@
 // and left/right clicks that queue a break or a place for the game to apply.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { AIR, HOTBAR, PLAYER } from './config.js';
-
-const KEY_FORWARD = new Set(['KeyW', 'ArrowUp']);
-const KEY_BACK = new Set(['KeyS', 'ArrowDown']);
-const KEY_LEFT = new Set(['KeyA', 'ArrowLeft']);
-const KEY_RIGHT = new Set(['KeyD', 'ArrowRight']);
+import { HOTBAR, PLAYER } from './config.js';
 
 /** Walk the voxel grid from the eye until something solid is hit, and remember the face crossed. */
 export function raycastBlocks(world, origin, direction, maxDistance) {
@@ -67,7 +62,6 @@ export class PlayerControls {
     this.selected = 0;
     this.edits = [];
     this.keys = new Set();
-    this.lookAt = 0;
     this.walkPhase = 0;
     this.bob = 0;
     this.sensitivity = 0.0022;
@@ -187,7 +181,6 @@ export class PlayerControls {
   }
 
   update(dt, isWaterAt) {
-    const wasY = this.position.y;
     this.inWater = isWaterAt(this.position.x, this.position.y + 0.15, this.position.z);
     this.headInWater = isWaterAt(this.position.x, this.position.y + PLAYER.eye, this.position.z);
 
@@ -256,7 +249,6 @@ export class PlayerControls {
     const bobTarget = this.onGround ? Math.sin(this.walkPhase * 2) * Math.min(horizontal / 7, 1) * 0.045 : 0;
     this.bob += (bobTarget - this.bob) * Math.min(1, dt * 10);
     this.syncCamera();
-    this.lookAt = wasY;
   }
 
   syncCamera() {
@@ -278,13 +270,5 @@ export class PlayerControls {
 
   get blockId() {
     return HOTBAR[this.selected];
-  }
-
-  isAirAt(x, y, z) {
-    return this.world.get(Math.floor(x), Math.floor(y), Math.floor(z)) === AIR;
-  }
-
-  get forwardKeySets() {
-    return { KEY_FORWARD, KEY_BACK, KEY_LEFT, KEY_RIGHT };
   }
 }

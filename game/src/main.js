@@ -46,6 +46,18 @@ const title = createTitleScreen({
 const api = createGame({ world, flood, water, renderer, controls, audio, hud, title });
 const { game } = api;
 
+// A small handle for the automated play-through in tools/playtest.js (?test only).
+if (params.has('test')) {
+  window.__tidebound = { api, game, controls, world, flood, water, renderer, seed };
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Escape' && api.mode() === 'play') {
+    api.pause();
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+});
+
 function restart() {
   window.location.reload();
 }

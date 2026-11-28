@@ -3,7 +3,7 @@
 // the flooded caves read as pockets of green light.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { SEA_START, WORLD } from './config.js';
+import { SEA_START } from './config.js';
 
 const WATER_SURFACE_DROP = 0.12;
 
@@ -82,14 +82,23 @@ export function createWater(world, flood) {
     { w: 600, h: 128, x: -300, z: 64 },
     { w: 600, h: 128, x: 428, z: 64 },
   ];
+  // Beyond the playable island the sea is a calm colour rather than a grid of ripples.
+  const openSeaMaterial = new THREE.MeshPhongMaterial({
+    color: 0x2f7f92,
+    transparent: true,
+    opacity: 0.9,
+    shininess: 42,
+    specular: 0x4f8f99,
+    depthWrite: false,
+  });
   const deepMaterial = new THREE.MeshBasicMaterial({ color: 0x123f4c });
   const deep = [];
   for (const strip of strips) {
     const geometry = new THREE.PlaneGeometry(strip.w, strip.h, 8, 8);
     geometry.rotateX(-Math.PI / 2);
     const uv = geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (uv.getX(i) * strip.w) / 7, (uv.getY(i) * strip.h) / 7);
-    const mesh = new THREE.Mesh(geometry, material);
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (uv.getX(i) * strip.w) / 32, (uv.getY(i) * strip.h) / 32);
+    const mesh = new THREE.Mesh(geometry, openSeaMaterial);
     mesh.position.set(strip.x, SEA_START - WATER_SURFACE_DROP, strip.z);
     mesh.renderOrder = 1;
     group.add(mesh);

@@ -203,27 +203,34 @@ function lanternTile(ctx, x0, y0, random) {
 }
 
 function pearlTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#1d3f4a';
+  // A coral shell cradling one luminous pearl, ringed by small ones.
+  ctx.fillStyle = '#1e4d55';
   ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  const cx = x0 + 16;
-  const cy = y0 + 16;
-  for (let r = 13; r > 0; r -= 1) {
-    const t = r / 13;
-    ctx.fillStyle = `rgb(${Math.round(180 + 60 * t)},${Math.round(225 + 25 * t)},${Math.round(235 + 15 * t)})`;
+  pixels(ctx, random, x0, y0, ['#265a63', '#17434b', '#2f6a70'], 0.45);
+  ctx.strokeStyle = '#7fb7b0';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.moveTo(x0 + 16, y0 + 16);
+    ctx.lineTo(x0 + 16 + Math.cos(angle) * 15, y0 + 16 + Math.sin(angle) * 15);
+    ctx.stroke();
+  }
+  const pearls = [[16, 16, 8], [26, 8, 3], [7, 26, 3]];
+  for (const [px, py, r] of pearls) {
+    for (let ring = r; ring > 0; ring -= 1) {
+      const t = ring / r;
+      ctx.fillStyle = `rgb(${Math.round(186 + 62 * t)},${Math.round(226 + 27 * t)},${Math.round(236 + 17 * t)})`;
+      ctx.beginPath();
+      ctx.arc(x0 + px, y0 + py, ring, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x0 + px - Math.max(1, r / 3), y0 + py - Math.max(1, r / 3), Math.max(1, r / 3), 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#f7fdff';
-  ctx.beginPath();
-  ctx.arc(cx - 3, cy - 3, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#f0bcd6';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx + 2, cy + 2, 9, 0.2, 2.2);
-  ctx.stroke();
-  speckle(ctx, random, x0, y0, '#ffffff', 6);
+  speckle(ctx, random, x0, y0, '#eafaff', 5);
 }
 
 function cacheTile(ctx, x0, y0, random) {

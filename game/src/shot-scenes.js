@@ -158,7 +158,7 @@ export function stageShot(name, ctx) {
     const lamp = new THREE.PointLight(0xffd27a, 55, 22, 2);
     lamp.position.set(site.x + 2, bar.top + 5, site.z + 2);
     renderer.scene.add(lamp);
-    aim(camera, site.x + 15, bar.top + 6.5, site.z + 15, site.x, bar.top + 4.2, site.z);
+    aim(camera, site.x + 13, bar.top + 7, site.z + 13, site.x, bar.top + 4, site.z);
   } else if (name === 'reef') {
     const site = findShallowSite(world);
     const x = site.x - 12;
@@ -175,14 +175,12 @@ export function stageShot(name, ctx) {
     hud.show();
     aim(camera, x - 2, floor + 3.7, z + 7, x + 2, floor + 1.7, z);
   } else if (name === 'lost') {
-    const site = findShallowSite(world);
-    const bar = buildSandbar(world, site);
-    setSeaLevel(bar.top + 6, flood, water, game);
+    setSeaLevel(SEA_START + 5, flood, water, game);
     game.tides = 8;
     game.pearls = 6;
     hud.hide();
     title.showEnd('lost', { score: 950, tides: 8, pearls: 6 });
-    aim(camera, site.x + 26, bar.top + 13, site.z + 26, site.x + 4, bar.top + 9, site.z + 4);
+    aim(camera, 104, SEA_START + 17, 116, 64, SEA_START + 6, 62);
   }
 
   requestAnimationFrame(() => {

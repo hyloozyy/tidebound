@@ -12,7 +12,6 @@ import {
   SCORE,
   SEA_START,
   STARTING_BLOCKS,
-  STEP,
   TIDE_SECONDS,
   WIN_TIDES,
 } from './config.js';
