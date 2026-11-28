@@ -1,90 +1,160 @@
-// Boot and the one loop: input is read every frame, the game advances in fixed 1/60 s steps and the
-// renderer paints what is there. Title, play, paused, won and lost screens.
-//
-// ?seed=N fixes the world. ?shot=start|play|end (with &seed=N) stages that scene instead of running
-// the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, STEP, VIEW } from './config.js';
-import { createRandom } from './random.js';
-import { createGame, MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer } from './render.js';
-import { stageShot } from './shots.js';
+// Boot and the one loop: build the island, give the castaway their hands, and run fixed 1/60 s steps
+// where input becomes a break or a place and the renderer paints the result.
+
+import { AIR, BLOCKS, CACHE, HOTBAR, PEARL, STARTING_BLOCKS, STEP } from './config.js';
+import { generateWorld } from './world-gen.js';
+import { VoxelWorld } from './voxel-world.js';
+import { TideFlood } from './tide-flood.js';
+import { createWater } from './water.js';
+import { createRenderer } from './renderer.js';
+import { PlayerControls } from './player-controls.js';
 
 const MAX_FRAME = 0.25;
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
 const canvas = document.getElementById('game');
-const game = createGame(createRandom(seed));
+const loading = document.getElementById('loading');
+const hint = document.getElementById('hint');
+
+const generated = generateWorld(seed);
+const world = new VoxelWorld(generated);
+const flood = new TideFlood(world);
+flood.recompute();
 const renderer = createRenderer(canvas);
+renderer.setWorld(world);
+const water = createWater(world, flood);
+renderer.scene.add(water.group);
+water.rebuildAll();
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
+const controls = new PlayerControls(renderer.camera, canvas, world);
+controls.enabled = true;
+const overview = params.get('view') === 'overview';
+if (overview) {
+  controls.enabled = false;
+  renderer.camera.position.set(64, 96, 116);
+  renderer.camera.lookAt(64, 18, 64);
+} else if (params.get('view') === 'shore') {
+  let shoreX = 64;
+  for (let x = 120; x >= 6; x -= 1) {
+    const h = generated.heights[x + 64 * 128];
+    if (h >= 21 && h <= 25) { shoreX = x; break; }
   }
+  const h = generated.heights[shoreX + 64 * 128];
+  controls.enabled = false;
+  renderer.camera.position.set(shoreX, h + 2.4, 64.5);
+  renderer.camera.lookAt(shoreX + 60, 20, 64.5);
 }
 
-function runShot(name) {
-  const best = stageShot(name, game);
-  const mouse = { x: VIEW.width / 2 + 40, y: VIEW.height / 2 + 30 };
-  let painted = 0;
-  function paint() {
-    renderer.draw(game, mouse, best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
+const inventory = new Map(STARTING_BLOCKS);
+const state = { pearls: 0, caches: 0 };
+
+function resize() {
+  renderer.resize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function addBlock(id, count = 1) {
+  inventory.set(id, (inventory.get(id) ?? 0) + count);
+  drawHotbarSoon();
 }
 
-function runGame() {
-  const input = createInput(canvas, VIEW);
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
+function takeBlock(id) {
+  const have = inventory.get(id) ?? 0;
+  if (have <= 0) return false;
+  inventory.set(id, have - 1);
+  drawHotbarSoon();
+  return true;
+}
 
-  function finish() {
-    if (game.run.mode === MODE_WON && (best === 0 || game.run.time < best)) {
-      best = Math.floor(game.run.time);
-      try {
-        window.localStorage.setItem(BEST_KEY, String(best));
-      } catch {
-        // Storage can be off: the best time then lasts this visit only.
-      }
+/** Apply one click: break the aimed block (and collect what it holds) or place the held block. */
+function applyEdit(edit) {
+  if (edit.type === 'break') {
+    const { x, y, z } = edit.block;
+    const id = world.get(x, y, z);
+    if (id === AIR) return;
+    world.set(x, y, z, AIR);
+    if (id === PEARL) {
+      state.pearls += 1;
+    } else if (id === CACHE) {
+      state.pearls += 1;
+      state.caches += 1;
+      addBlock(HOTBAR[3], 4);
+    } else {
+      addBlock(id, 1);
     }
+  } else {
+    const { x, y, z } = edit.block;
+    const nx = x + edit.normal.x;
+    const ny = y + edit.normal.y;
+    const nz = z + edit.normal.z;
+    const id = controls.blockId;
+    if (!controls.canPlaceAt(nx, ny, nz)) return;
+    if (!takeBlock(id)) return;
+    world.set(nx, ny, nz, id);
   }
+  // A new gap can let the sea in, and a new block can seal it out.
+  flood.recompute();
+  water.rebuildAll();
+}
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    const actions = input.takeActions();
-    const { run } = game;
-    if (actions & ACTION_CONFIRM && (run.mode === MODE_TITLE || run.mode === MODE_WON || run.mode === MODE_LOST)) {
-      game.reset();
-      run.mode = MODE_PLAY;
-      input.takeClicks();
-    } else if (actions & ACTION_PAUSE && run.mode === MODE_PLAY) run.mode = MODE_PAUSED;
-    else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && run.mode === MODE_PAUSED) run.mode = MODE_PLAY;
-    while (accumulator >= STEP) {
-      const clicks = input.takeClicks();
-      const before = run.mode;
-      game.step(STEP, { move: input.move(), jump: input.jump(), slot: input.takeSlot(), dig: clicks.dig, place: clicks.place, mouse: input.mouse });
-      if (before === MODE_PLAY && run.mode !== MODE_PLAY && run.mode !== MODE_PAUSED) finish();
-      accumulator -= STEP;
-    }
-    renderer.draw(game, input.mouse, best);
+// A small hotbar so the core is playable before the full HUD arrives.
+let hotbarEl = null;
+let hotbarTimer = 0;
+function drawHotbar() {
+  if (!hotbarEl) {
+    hotbarEl = document.createElement('div');
+    hotbarEl.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;font:600 11px ui-sans-serif,system-ui,sans-serif;color:#f4ead3;pointer-events:none;';
+    document.body.appendChild(hotbarEl);
   }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && game.run.mode === MODE_PLAY) game.run.mode = MODE_PAUSED;
+  hotbarEl.innerHTML = '';
+  HOTBAR.forEach((id, slot) => {
+    const cell = document.createElement('div');
+    const active = slot === controls.selected;
+    cell.style.cssText = `min-width:58px;padding:6px 8px;border-radius:7px;text-align:center;background:${active ? 'rgba(244,234,211,0.92)' : 'rgba(10,26,32,0.62)'};color:${active ? '#14323c' : '#f4ead3'};border:1px solid rgba(244,234,211,${active ? '0.9' : '0.25'});`;
+    cell.textContent = `${slot + 1} ${BLOCKS[id].name} ${inventory.get(id) ?? 0}`;
+    hotbarEl.appendChild(cell);
   });
-  requestAnimationFrame(frame);
+}
+function drawHotbarSoon() {
+  clearTimeout(hotbarTimer);
+  hotbarTimer = setTimeout(drawHotbar, 30);
 }
 
-if (shot) runShot(shot);
-else runGame();
+let last = performance.now();
+let accumulator = 0;
+let running = false;
+let lastSelected = -1;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const elapsed = Math.min((now - last) / 1000, MAX_FRAME);
+  accumulator += elapsed;
+  last = now;
+  while (accumulator >= STEP) {
+    if (!overview) controls.update(STEP, (x, y, z) => flood.isWaterAt(x, y, z));
+    for (const edit of controls.consumeEdits()) applyEdit(edit);
+    accumulator -= STEP;
+  }
+  water.update(elapsed);
+  if (controls.selected !== lastSelected) {
+    lastSelected = controls.selected;
+    drawHotbar();
+  }
+  renderer.updateDirtyChunks();
+  const hit = controls.aimAt();
+  renderer.setHighlight(hit?.block ?? null, hit?.normal ?? null);
+  renderer.render();
+}
+
+controls.onLockChange = (locked) => {
+  if (locked) hint.classList.add('hidden');
+  else if (running) hint.classList.remove('hidden');
+};
+
+drawHotbar();
+loading.remove();
+running = true;
+requestAnimationFrame(frame);
