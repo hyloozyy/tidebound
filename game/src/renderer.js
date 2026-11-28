@@ -59,7 +59,8 @@ export function createRenderer(canvas) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(SKY_HORIZON, 110, 320);
-  scene.add(createSky());
+  const sky = createSky();
+  scene.add(sky);
 
   const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 1000);
   camera.rotation.order = 'YXZ';
@@ -72,7 +73,8 @@ export function createRenderer(canvas) {
   fill.position.set(-60, 30, -50);
   scene.add(fill);
 
-  const atlas = new THREE.CanvasTexture(createBlockAtlas());
+  const atlasCanvas = createBlockAtlas();
+  const atlas = new THREE.CanvasTexture(atlasCanvas);
   atlas.magFilter = THREE.NearestFilter;
   atlas.minFilter = THREE.NearestFilter;
   atlas.generateMipmaps = false;
@@ -150,6 +152,24 @@ export function createRenderer(canvas) {
     camera.updateProjectionMatrix();
   }
 
+  let underwater = false;
+  function setUnderwater(under) {
+    if (under === underwater) return;
+    underwater = under;
+    sky.visible = !under;
+    if (under) {
+      scene.fog.color.setHex(0x1b5b68);
+      scene.fog.near = 8;
+      scene.fog.far = 80;
+      renderer.setClearColor(0x1b5b68);
+    } else {
+      scene.fog.color.copy(SKY_HORIZON);
+      scene.fog.near = 110;
+      scene.fog.far = 320;
+      renderer.setClearColor(SKY_HORIZON);
+    }
+  }
+
   function render() {
     renderer.render(scene, camera);
   }
@@ -158,10 +178,12 @@ export function createRenderer(canvas) {
     renderer,
     scene,
     camera,
+    atlasCanvas,
     setWorld,
     updateDirtyChunks,
     setHighlight,
     resize,
+    setUnderwater,
     render,
   };
 }

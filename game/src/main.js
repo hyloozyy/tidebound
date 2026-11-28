@@ -1,22 +1,28 @@
-// Boot and the one loop: build the island, give the castaway their hands, and run fixed 1/60 s steps
-// where input becomes a break or a place and the renderer paints the result.
+// Boot and the one loop: build the island, wire the run to its screens and sound, then advance fixed
+// 1/60 s steps. ?seed=N fixes the island. ?shot=<scene> stages a deterministic screenshot instead of a
+// normal title start and sets window.__shotReady once two frames are painted.
 
-import { AIR, BLOCKS, CACHE, HOTBAR, PEARL, STARTING_BLOCKS, STEP } from './config.js';
+import { SEA_START, STEP } from './config.js';
 import { generateWorld } from './world-gen.js';
 import { VoxelWorld } from './voxel-world.js';
 import { TideFlood } from './tide-flood.js';
 import { createWater } from './water.js';
 import { createRenderer } from './renderer.js';
 import { PlayerControls } from './player-controls.js';
+import { createAudio } from './audio.js';
+import { createHud } from './hud.js';
+import { createTitleScreen } from './title-screen.js';
+import { createGame } from './game.js';
+import { stageShot } from './shot-scenes.js';
 
 const MAX_FRAME = 0.25;
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const shot = params.get('shot');
 
 const canvas = document.getElementById('game');
 const loading = document.getElementById('loading');
-const hint = document.getElementById('hint');
 
 const generated = generateWorld(seed);
 const world = new VoxelWorld(generated);
@@ -29,26 +35,20 @@ renderer.scene.add(water.group);
 water.rebuildAll();
 
 const controls = new PlayerControls(renderer.camera, canvas, world);
-controls.enabled = true;
-const overview = params.get('view') === 'overview';
-if (overview) {
-  controls.enabled = false;
-  renderer.camera.position.set(64, 96, 116);
-  renderer.camera.lookAt(64, 18, 64);
-} else if (params.get('view') === 'shore') {
-  let shoreX = 64;
-  for (let x = 120; x >= 6; x -= 1) {
-    const h = generated.heights[x + 64 * 128];
-    if (h >= 21 && h <= 25) { shoreX = x; break; }
-  }
-  const h = generated.heights[shoreX + 64 * 128];
-  controls.enabled = false;
-  renderer.camera.position.set(shoreX, h + 2.4, 64.5);
-  renderer.camera.lookAt(shoreX + 60, 20, 64.5);
-}
+const audio = createAudio();
+const hud = createHud(renderer.atlasCanvas);
+const title = createTitleScreen({
+  onPlay: () => api.start(),
+  onResume: () => api.resume(),
+  onRestart: () => restart(),
+});
 
-const inventory = new Map(STARTING_BLOCKS);
-const state = { pearls: 0, caches: 0 };
+const api = createGame({ world, flood, water, renderer, controls, audio, hud, title });
+const { game } = api;
+
+function restart() {
+  window.location.reload();
+}
 
 function resize() {
   renderer.resize(window.innerWidth, window.innerHeight);
@@ -56,105 +56,57 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-function addBlock(id, count = 1) {
-  inventory.set(id, (inventory.get(id) ?? 0) + count);
-  drawHotbarSoon();
-}
+controls.onLockChange = (locked) => {
+  if (!locked && api.mode() === 'play') api.pause();
+};
 
-function takeBlock(id) {
-  const have = inventory.get(id) ?? 0;
-  if (have <= 0) return false;
-  inventory.set(id, have - 1);
-  drawHotbarSoon();
-  return true;
-}
-
-/** Apply one click: break the aimed block (and collect what it holds) or place the held block. */
-function applyEdit(edit) {
-  if (edit.type === 'break') {
-    const { x, y, z } = edit.block;
-    const id = world.get(x, y, z);
-    if (id === AIR) return;
-    world.set(x, y, z, AIR);
-    if (id === PEARL) {
-      state.pearls += 1;
-    } else if (id === CACHE) {
-      state.pearls += 1;
-      state.caches += 1;
-      addBlock(HOTBAR[3], 4);
-    } else {
-      addBlock(id, 1);
-    }
-  } else {
-    const { x, y, z } = edit.block;
-    const nx = x + edit.normal.x;
-    const ny = y + edit.normal.y;
-    const nz = z + edit.normal.z;
-    const id = controls.blockId;
-    if (!controls.canPlaceAt(nx, ny, nz)) return;
-    if (!takeBlock(id)) return;
-    world.set(nx, ny, nz, id);
-  }
-  // A new gap can let the sea in, and a new block can seal it out.
-  flood.recompute();
-  water.rebuildAll();
-}
-
-// A small hotbar so the core is playable before the full HUD arrives.
-let hotbarEl = null;
-let hotbarTimer = 0;
-function drawHotbar() {
-  if (!hotbarEl) {
-    hotbarEl = document.createElement('div');
-    hotbarEl.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;font:600 11px ui-sans-serif,system-ui,sans-serif;color:#f4ead3;pointer-events:none;';
-    document.body.appendChild(hotbarEl);
-  }
-  hotbarEl.innerHTML = '';
-  HOTBAR.forEach((id, slot) => {
-    const cell = document.createElement('div');
-    const active = slot === controls.selected;
-    cell.style.cssText = `min-width:58px;padding:6px 8px;border-radius:7px;text-align:center;background:${active ? 'rgba(244,234,211,0.92)' : 'rgba(10,26,32,0.62)'};color:${active ? '#14323c' : '#f4ead3'};border:1px solid rgba(244,234,211,${active ? '0.9' : '0.25'});`;
-    cell.textContent = `${slot + 1} ${BLOCKS[id].name} ${inventory.get(id) ?? 0}`;
-    hotbarEl.appendChild(cell);
-  });
-}
-function drawHotbarSoon() {
-  clearTimeout(hotbarTimer);
-  hotbarTimer = setTimeout(drawHotbar, 30);
-}
+// The first gesture anywhere wakes the synthesized surf.
+window.addEventListener('pointerdown', () => audio.ensure(), { once: true });
+window.addEventListener('keydown', () => audio.ensure(), { once: true });
 
 let last = performance.now();
 let accumulator = 0;
-let running = false;
-let lastSelected = -1;
+let shotStaged = false;
 
 function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = Math.min((now - last) / 1000, MAX_FRAME);
-  accumulator += elapsed;
   last = now;
+  accumulator += elapsed;
   while (accumulator >= STEP) {
-    if (!overview) controls.update(STEP, (x, y, z) => flood.isWaterAt(x, y, z));
-    for (const edit of controls.consumeEdits()) applyEdit(edit);
+    api.update(STEP);
     accumulator -= STEP;
   }
   water.update(elapsed);
-  if (controls.selected !== lastSelected) {
-    lastSelected = controls.selected;
-    drawHotbar();
-  }
   renderer.updateDirtyChunks();
-  const hit = controls.aimAt();
-  renderer.setHighlight(hit?.block ?? null, hit?.normal ?? null);
+  if (api.mode() === 'play') {
+    const hit = controls.aimAt();
+    renderer.setHighlight(hit?.block ?? null, hit?.normal ?? null);
+  } else {
+    renderer.setHighlight(null, null);
+  }
+  hud.update(api.hudState());
   renderer.render();
+  if (shot && !shotStaged) {
+    shotStaged = true;
+    stageShot(shot, { seed, world, flood, water, renderer, controls, api, game, hud, title });
+  }
 }
 
-controls.onLockChange = (locked) => {
-  if (locked) hint.classList.add('hidden');
-  else if (running) hint.classList.remove('hidden');
-};
+// Normal start: the title card over the castaway's spawn.
+if (shot) {
+  hud.hide();
+  title.hideAll();
+  controls.enabled = false;
+  // A pleasant default vista before the shot scene overrides it.
+  renderer.camera.position.set(world.spawn.x, world.spawn.y + 8, world.spawn.z);
+  renderer.camera.lookAt(world.spawn.x + 30, SEA_START + 4, world.spawn.z + 10);
+} else {
+  title.showTitle();
+  hud.hide();
+  controls.enabled = false;
+  controls.syncCamera();
+}
 
-drawHotbar();
 loading.remove();
-running = true;
 requestAnimationFrame(frame);

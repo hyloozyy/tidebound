@@ -107,7 +107,7 @@ export class VoxelWorld {
             // A face shows only against air (water is drawn separately and is not a block here).
             if (this.isSolid(nx, ny, nz)) continue;
             const glow = block.glow ?? 0;
-            const shade = face.shade + glow * 0.25;
+            const shade = face.shade + glow * 0.9;
             light.setRGB(shade, shade, shade);
             for (let c = 0; c < 4; c += 1) {
               const corner = face.corners[c];

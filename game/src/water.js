@@ -51,8 +51,8 @@ export function createWater(world, flood) {
     color: 0xd3f2f4,
     transparent: true,
     opacity: 0.86,
-    shininess: 95,
-    specular: 0xbfeff2,
+    shininess: 42,
+    specular: 0x4f8f99,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -82,14 +82,24 @@ export function createWater(world, flood) {
     { w: 600, h: 128, x: -300, z: 64 },
     { w: 600, h: 128, x: 428, z: 64 },
   ];
+  const deepMaterial = new THREE.MeshBasicMaterial({ color: 0x123f4c });
+  const deep = [];
   for (const strip of strips) {
     const geometry = new THREE.PlaneGeometry(strip.w, strip.h, 8, 8);
     geometry.rotateX(-Math.PI / 2);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (uv.getX(i) * strip.w) / 7, (uv.getY(i) * strip.h) / 7);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(strip.x, SEA_START - WATER_SURFACE_DROP, strip.z);
     mesh.renderOrder = 1;
     group.add(mesh);
     skirt.push(mesh);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(strip.w, strip.h), deepMaterial);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(strip.x, SEA_START - 1.1, strip.z);
+    group.add(floor);
+    deep.push(floor);
   }
 
   const isWet = (x, y, z) => flood.isCellFlooded(x, y, z) === true;
@@ -109,10 +119,14 @@ export function createWater(world, flood) {
     let vertex = 0;
     const addQuad = (corners, normal) => {
       for (let i = 0; i < 4; i += 1) {
-        positions.push(corners[i][0], corners[i][1], corners[i][2]);
+        const [px, py, pz] = corners[i];
+        positions.push(px, py, pz);
         normals.push(normal[0], normal[1], normal[2]);
+        // World-space UVs, so the ripple pattern runs on across block seams.
+        if (normal[1] !== 0) uvs.push(px / 7, pz / 7);
+        else if (normal[0] !== 0) uvs.push(pz / 7, py / 7);
+        else uvs.push(px / 7, py / 7);
       }
-      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
       indices.push(vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3);
       vertex += 4;
     };
@@ -172,6 +186,7 @@ export function createWater(world, flood) {
     seaLevel = level;
     seaLine.value = level;
     for (const mesh of skirt) mesh.position.y = level - WATER_SURFACE_DROP;
+    for (const mesh of deep) mesh.position.y = level - 1.1;
     rebuildAll();
   }
 

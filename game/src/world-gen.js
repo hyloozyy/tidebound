@@ -7,10 +7,12 @@ import {
   BASALT,
   CACHE,
   CORAL_STONE,
+  DRIFTWOOD,
   KELP_CLAY,
   PEARL,
   SAND,
   SEA_START,
+  THATCH,
   WORLD,
 } from './config.js';
 import { createRandom, fbm2, noise2, noise3 } from './random.js';
@@ -104,9 +106,51 @@ export function generateWorld(seed) {
     }
   }
 
+  plantPalms(blocks, heights, index, random, set);
   const treasures = scatterTreasures(blocks, heights, index, random, set, seed);
   const spawn = findSpawn(blocks, heights, index);
   return { blocks, heights, spawn, treasures };
+}
+
+/**
+ * Palms for the beach: a leaning driftwood trunk and a crown of palm thatch. They give the island its
+ * silhouette (and the player a source of planks and thatch), and they are placed only above the tide line.
+ */
+function plantPalms(blocks, heights, index, random, set) {
+  const { sizeX, sizeZ, height: maxY } = WORLD;
+  const solidAt = (x, y, z) => blocks[index(x, y, z)] !== AIR;
+  let planted = 0;
+  for (let tries = 0; tries < 2500 && planted < 42; tries += 1) {
+    const x = 4 + Math.floor(random() * (sizeX - 8));
+    const z = 4 + Math.floor(random() * (sizeZ - 8));
+    const h = heights[x + z * sizeX];
+    if (h < SEA_START + 1 || h > SEA_START + 6) continue;
+    if (blocks[index(x, h, z)] !== SAND) continue;
+    if (solidAt(x, h + 1, z) || solidAt(x, h + 2, z)) continue;
+    if (Math.abs(x - sizeX / 2) < 6 && Math.abs(z - sizeZ / 2) < 6) continue;
+    const tall = 4 + Math.floor(random() * 4);
+    if (h + tall + 3 >= maxY) continue;
+    const leanX = random() < 0.5 ? 1 : -1;
+    const leanZ = random() < 0.5 ? 1 : -1;
+    for (let step = 1; step <= tall; step += 1) {
+      const bend = step > tall - 3 ? (step - (tall - 3)) : 0;
+      const tx = x + (random() < 0.4 ? 0 : leanX * Math.min(1, bend));
+      const tz = z + (random() < 0.4 ? 0 : leanZ * Math.min(1, bend));
+      set(tx, h + step, tz, DRIFTWOOD);
+    }
+    const crownY = h + tall + 1;
+    const cx = x + (random() < 0.5 ? leanX : 0);
+    const cz = z + (random() < 0.5 ? leanZ : 0);
+    set(cx, crownY, cz, THATCH);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      set(cx + dx, crownY, cz + dz, THATCH);
+      set(cx + dx * 2, crownY - 1, cz + dz * 2, THATCH);
+    }
+    for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      if (random() < 0.55) set(cx + dx, crownY, cz + dz, THATCH);
+    }
+    planted += 1;
+  }
 }
 
 /** Walk the island for pearls and caches: pearls in cave walls and on the reef, caches in soft sand. */
