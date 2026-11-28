@@ -228,6 +228,7 @@ export function buildShellHouse(world) {
     const t = i / 300;
     const coneX = tipBaseX + t * coneLen;
     const coneY = tipBaseY + t * coneRise;
+    const coneZLocal = tipBaseZ;
     const radius = Math.max(0.6, (1 - t) * 3.2);
     // One and a half turns of the cone around its long axis.
     const angle = t * 1.5 * Math.PI * 2;
@@ -237,9 +238,9 @@ export function buildShellHouse(world) {
         const ringAngle = angle + ring * 0.5;
         const rr = radius * (1 - Math.abs(along) * 0.15);
         const yy = Math.round(coneY + Math.cos(ringAngle) * rr * 0.7);
-        const zz = Math.round(coneZ + Math.sin(ringAngle) * rr);
+        const zz = Math.round(coneZLocal + Math.sin(ringAngle) * rr);
         const toTip = (xx - tipBaseX) / coneLen;
-        const localR = Math.hypot(yy - coneY, zz - tipBaseZ);
+        const localR = Math.hypot(yy - coneY, zz - coneZLocal);
         if (localR > radius + 0.4) continue;
         // Taper shading: pearl near the tip, shell plate / coral stone along the cone.
         let id = toTip > 0.6 ? PEARL_BRICK : (toTip > 0.25 ? SHELL_PLATE : CORAL_STONE);
@@ -249,7 +250,7 @@ export function buildShellHouse(world) {
       }
     }
   }
-// ---- the bubble chimney at the tip of the cone ----
+  // ---- the bubble chimney at the tip of the cone ----
   const chimX = Math.round(tipBaseX + coneLen);
   const chimY = Math.round(tipBaseY + coneRise);
   const chimZ = Math.round(tipBaseZ);
