@@ -1,6 +1,6 @@
 [
-  { "name": "1-cover.jpg", "query": "?shot=title&seed=7" },
-  { "name": "2-tide.jpg", "query": "?shot=tide&seed=7" },
-  { "name": "3-reef.jpg", "query": "?shot=reef&seed=7" },
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=7" },
+  { "name": "2-air.jpg", "query": "?shot=air&seed=7" },
+  { "name": "3-explore.jpg", "query": "?shot=reef&seed=7" },
   { "name": "4-lost.jpg", "query": "?shot=lost&seed=7" }
 ]
