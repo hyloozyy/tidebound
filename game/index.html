@@ -3,148 +3,201 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TIDEBOUND</title>
+<title>TIDEBOUND · Deep</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
     --cream: #f6ecd6;
-    --cream-dim: #d8c9ad;
-    --deep: #0c2530;
-    --deep-2: #123743;
+    --cream-dim: #cbbfae;
+    --deep: #061f27;
+    --deep-2: #0b3440;
     --teal: #7fd0cf;
+    --teal-soft: #a9e6e0;
     --coral: #e79a8c;
-    --ink: #08202a;
+    --gold: #ffe0a0;
+    --pearl: #eafcff;
+    --ink: #04161c;
+    --glass: rgba(6, 28, 36, 0.62);
+    --line: rgba(246, 236, 214, 0.2);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
   .hidden { display: none !important; }
 
-  /* ---- in-game HUD ---- */
+  /* ---------- HUD ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; color: var(--cream); }
-  .panel { position: absolute; background: rgba(8, 28, 36, 0.68); border: 1px solid rgba(246, 236, 214, 0.22); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(3px); }
-  .label { font-size: 10px; letter-spacing: 0.22em; color: var(--teal); font-weight: 700; }
-  .big { font: 700 30px/1.05 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.03em; }
-  .big span { font-size: 15px; color: var(--cream-dim); font-weight: 600; }
-  .row { font-size: 12px; color: var(--cream-dim); margin-top: 3px; letter-spacing: 0.06em; }
-  #tide-panel { left: 22px; top: 20px; min-width: 190px; }
-  #tide-clock.soon { color: var(--coral); animation: pulse 1s infinite; }
-  #score-panel { right: 22px; top: 20px; min-width: 160px; text-align: right; }
-  #score-panel .big { color: #ffe6a8; }
-  #air-wrap { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); width: 240px; opacity: 0; transition: opacity 0.25s; }
+  .panel { position: absolute; background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(4px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28); }
+  .label { font-size: 9px; letter-spacing: 0.26em; color: var(--teal); font-weight: 700; text-transform: uppercase; }
+  .big { font: 700 29px/1.02 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.02em; }
+  .big span { font-size: 14px; color: var(--cream-dim); font-weight: 600; }
+  .row { font-size: 11px; color: var(--cream-dim); margin-top: 4px; letter-spacing: 0.08em; }
+  .row b { color: var(--cream); font-weight: 600; }
+
+  #depth-panel { left: 20px; top: 18px; min-width: 205px; }
+  #depth-panel .big { color: var(--pearl); }
+  #current-clock { color: var(--teal-soft); }
+  #current-clock.soon { color: var(--coral); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  #score-panel { right: 20px; top: 18px; min-width: 205px; text-align: right; }
+  #score-panel .big { color: var(--gold); }
+  #sealed-line { color: var(--teal-soft); }
+
+  #compass { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 300px; text-align: center; }
+  #compass-window { position: relative; height: 30px; overflow: hidden; border-bottom: 1px solid rgba(246, 236, 214, 0.25); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+  #compass-ribbon { position: absolute; top: 0; left: 50%; height: 30px; white-space: nowrap; will-change: transform; }
+  #compass-ribbon .mark { position: absolute; top: 0; width: 2px; height: 7px; background: rgba(246, 236, 214, 0.4); }
+  #compass-ribbon .mark.major { height: 12px; background: rgba(246, 236, 214, 0.8); }
+  #compass-ribbon .letter { position: absolute; top: 10px; transform: translateX(-50%); font: 700 11px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.1em; color: var(--cream); }
+  #compass-ribbon .letter.cardinal { color: var(--gold); font-size: 12px; }
+  #compass-needle { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; transform: translateX(-50%); border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--coral); }
+  #compass-read { font: 700 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.24em; color: var(--cream-dim); margin-top: 5px; }
+
+  #air-wrap { position: absolute; left: 50%; bottom: 106px; transform: translateX(-50%); width: 330px; text-align: center; opacity: 0; transition: opacity 0.3s; }
   #air-wrap.show { opacity: 1; }
-  #air-track { margin-top: 4px; height: 10px; border-radius: 6px; background: rgba(8, 28, 36, 0.7); border: 1px solid rgba(246, 236, 214, 0.3); overflow: hidden; }
-  #air-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #6fd2d8, #d8f6ef); transition: width 0.15s linear; }
-  #air-fill.low { background: linear-gradient(90deg, #e0745f, #f0b48f); }
-  #hotbar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; }
-  .slot { width: 58px; height: 58px; border-radius: 8px; background: rgba(8, 28, 36, 0.72); border: 1px solid rgba(246, 236, 214, 0.22); position: relative; overflow: hidden; }
-  .slot img { width: 40px; height: 40px; image-rendering: pixelated; position: absolute; left: 9px; top: 6px; }
+  #air-bubbles { display: flex; gap: 5px; justify-content: center; margin-top: 6px; }
+  .air-bubble { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(234, 252, 255, 0.65); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.85), rgba(127, 208, 207, 0.55) 45%, rgba(30, 110, 120, 0.35)); box-shadow: 0 0 8px rgba(127, 208, 207, 0.35); transition: opacity 0.18s, transform 0.18s; }
+  .air-bubble.gone { opacity: 0.12; transform: scale(0.72); box-shadow: none; }
+  .air-bubble.low { border-color: var(--coral); box-shadow: 0 0 8px rgba(231, 154, 140, 0.55); }
+  #air-note { font-size: 10px; letter-spacing: 0.14em; color: var(--teal-soft); margin-top: 5px; }
+
+  #hotbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; }
+  .slot { width: 56px; height: 56px; border-radius: 9px; background: rgba(6, 28, 36, 0.72); border: 1px solid rgba(246, 236, 214, 0.2); position: relative; overflow: hidden; }
+  .slot img { width: 38px; height: 38px; image-rendering: pixelated; position: absolute; left: 9px; top: 5px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); }
   .slot .key { position: absolute; left: 4px; top: 2px; font-size: 9px; color: var(--cream-dim); font-weight: 700; text-shadow: 0 1px 2px #000; }
-  .slot .count { position: absolute; right: 4px; bottom: 2px; font: 700 11px ui-sans-serif, system-ui, sans-serif; color: var(--cream); text-shadow: 0 1px 2px #000; }
-  .slot.sel { border-color: #ffe6a8; box-shadow: 0 0 0 2px rgba(255, 230, 168, 0.45), 0 0 18px rgba(255, 230, 168, 0.25); }
-  .slot.sel .key { color: #ffe6a8; }
-  #crosshair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.85; }
-  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 250, 230, 0.9); box-shadow: 0 0 2px rgba(0,0,0,0.6); }
-  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
-  #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
-  #banner { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.5s; }
+  .slot .count { position: absolute; right: 4px; bottom: 1px; font: 700 11px ui-sans-serif, system-ui, sans-serif; color: var(--cream); text-shadow: 0 1px 2px #000; }
+  .slot.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 224, 160, 0.35), 0 0 18px rgba(255, 224, 160, 0.22); }
+  .slot.sel .key { color: var(--gold); }
+  .slot .swatch-name { display: none; }
+
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.9; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 250, 230, 0.85); box-shadow: 0 0 3px rgba(0,0,0,0.7); }
+  #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
+  #crosshair::after { left: 0; top: 9px; width: 20px; height: 2px; }
+
+  #banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.4s; min-width: 360px; }
   #banner.show { opacity: 1; }
-  #banner .kicker { font-size: 11px; letter-spacing: 0.4em; color: var(--teal); font-weight: 700; }
-  #banner .line { font: 700 30px/1.15 ui-serif, Georgia, serif; color: var(--cream); text-shadow: 0 2px 14px rgba(0,0,0,0.6); margin-top: 4px; }
-  #help { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.06em; color: rgba(246, 236, 214, 0.45); text-align: center; }
-  #underwater { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(24, 100, 112, 0.18), rgba(8, 46, 60, 0.55)); opacity: 0; transition: opacity 0.2s; }
+  #banner .kicker { display: inline-block; font-size: 10px; letter-spacing: 0.4em; color: var(--teal); font-weight: 700; background: rgba(4, 22, 28, 0.55); padding: 4px 12px; border-radius: 999px; }
+  #banner .line { font: 700 28px/1.15 ui-serif, Georgia, serif; color: var(--cream); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); margin-top: 8px; }
+  #banner.bad .kicker { color: var(--coral); }
+  #banner.good .kicker { color: var(--gold); }
+  #banner.good .line { color: var(--pearl); }
+
+  #help { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.08em; color: rgba(246, 236, 214, 0.42); text-align: center; }
+  #vent-note { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.18em; color: var(--teal-soft); opacity: 0; transition: opacity 0.3s; text-shadow: 0 1px 6px #000; }
+  #vent-note.show { opacity: 1; }
+  #underwater { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(20, 100, 112, 0.06), rgba(4, 40, 52, 0.42)); opacity: 0; transition: opacity 0.25s; }
   #underwater.show { opacity: 1; }
-  #lowair { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px rgba(180, 40, 30, 0.55); opacity: 0; transition: opacity 0.25s; }
+  #lowair { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 150px rgba(190, 45, 35, 0.6); opacity: 0; transition: opacity 0.25s; }
   #lowair.show { opacity: 1; }
 
-  /* ---- screens ---- */
+  /* ---------- screens ---------- */
   .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; color: var(--cream); }
-  #title-screen { background: radial-gradient(ellipse at 50% 40%, rgba(8, 32, 40, 0.1), rgba(5, 18, 25, 0.72) 70%); }
-  .title-inner { text-align: center; max-width: 780px; padding: 34px 56px; background: radial-gradient(ellipse at center, rgba(5, 18, 24, 0.6) 0%, rgba(5, 18, 24, 0.32) 55%, rgba(5, 18, 24, 0) 78%); }
-  .tagline, .lore { text-shadow: 0 2px 12px rgba(3, 12, 17, 0.9); }
-  .eyebrow { font-size: 11px; letter-spacing: 0.55em; text-transform: uppercase; color: var(--teal); font-weight: 700; margin-bottom: 12px; }
-  h1.game-title { font: 700 96px/0.92 ui-serif, Georgia, "Times New Roman", serif; letter-spacing: 0.03em; margin: 0; color: var(--cream); text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(127, 208, 207, 0.35); }
-  .tagline { font: italic 400 24px/1.35 ui-serif, Georgia, serif; color: #ffe6a8; margin: 16px auto 6px; }
-  .lore { font-size: 14px; line-height: 1.6; color: var(--cream-dim); max-width: 520px; margin: 0 auto 26px; }
-  .btn { appearance: none; border: 1px solid rgba(246, 236, 214, 0.7); background: var(--cream); color: var(--ink); font: 700 14px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; padding: 14px 38px; border-radius: 999px; cursor: pointer; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35); transition: transform 0.12s, background 0.12s; }
+  #title-screen { background: radial-gradient(ellipse at 50% 46%, rgba(4, 26, 33, 0.06), rgba(3, 18, 24, 0.66) 74%); }
+  .title-inner { text-align: center; max-width: 860px; padding: 30px 58px; background: radial-gradient(ellipse at center, rgba(3, 18, 24, 0.58) 0%, rgba(3, 18, 24, 0.3) 58%, rgba(3, 18, 24, 0) 80%); }
+  .tagline, .lore { text-shadow: 0 2px 14px rgba(2, 10, 14, 0.95); }
+  .eyebrow { font-size: 11px; letter-spacing: 0.6em; text-transform: uppercase; color: var(--teal); font-weight: 700; margin-bottom: 14px; }
+  h1.game-title { font: 700 92px/0.9 ui-serif, Georgia, "Times New Roman", serif; letter-spacing: 0.02em; margin: 0; color: var(--cream); text-shadow: 0 8px 44px rgba(0, 0, 0, 0.65), 0 2px 0 rgba(127, 208, 207, 0.28); }
+  h1.game-title em { font-style: italic; color: var(--gold); font-size: 60px; letter-spacing: 0.08em; }
+  .tagline { font: italic 400 23px/1.35 ui-serif, Georgia, serif; color: var(--gold); margin: 18px auto 8px; }
+  .lore { font-size: 14px; line-height: 1.65; color: var(--cream-dim); max-width: 600px; margin: 0 auto 26px; }
+  .lore b { color: var(--pearl); font-weight: 600; }
+  .btn { appearance: none; border: 1px solid rgba(246, 236, 214, 0.7); background: var(--cream); color: var(--ink); font: 700 14px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; padding: 15px 44px; border-radius: 999px; cursor: pointer; box-shadow: 0 8px 34px rgba(0, 0, 0, 0.4); transition: transform 0.12s, background 0.12s; }
   .btn:hover { transform: translateY(-1px); background: #fff8e6; }
   .btn.ghost { background: transparent; color: var(--cream); box-shadow: none; }
-  .controls { margin-top: 30px; display: grid; grid-template-columns: repeat(3, auto); gap: 8px 26px; justify-content: center; font-size: 12px; color: var(--cream-dim); }
+  .controls { margin-top: 30px; display: grid; grid-template-columns: repeat(4, auto); gap: 9px 26px; justify-content: center; font-size: 12px; color: var(--cream-dim); }
   .controls b { color: var(--cream); font-weight: 600; }
-  .tiny { margin-top: 22px; font-size: 11px; letter-spacing: 0.1em; color: rgba(246, 236, 214, 0.5); }
-  #end-screen { background: radial-gradient(ellipse at center, rgba(7, 22, 30, 0.6), rgba(4, 12, 17, 0.92)); }
-  .end-inner { text-align: center; padding: 34px 50px; border: 1px solid rgba(246, 236, 214, 0.22); border-radius: 16px; background: rgba(8, 28, 36, 0.66); box-shadow: 0 30px 90px rgba(0,0,0,0.5); }
-  .end-inner h2 { font: 700 54px/1 ui-serif, Georgia, serif; margin: 8px 0 6px; }
+  .tiny { margin-top: 24px; font-size: 11px; letter-spacing: 0.1em; color: rgba(246, 236, 214, 0.48); }
+
+  #end-screen { background: radial-gradient(ellipse at center, rgba(4, 20, 26, 0.62), rgba(2, 10, 14, 0.94)); }
+  .end-inner { text-align: center; padding: 34px 56px; border: 1px solid var(--line); border-radius: 18px; background: rgba(5, 26, 33, 0.72); box-shadow: 0 34px 100px rgba(0,0,0,0.55); max-width: 640px; }
+  .end-inner h2 { font: 700 58px/1 ui-serif, Georgia, serif; margin: 8px 0 8px; letter-spacing: 0.01em; }
   #end-screen.lost h2 { color: var(--coral); }
-  #end-screen.won h2 { color: #ffe6a8; }
-  .end-sub { color: var(--cream-dim); font-size: 14px; margin-bottom: 22px; }
-  .stats { display: flex; gap: 30px; justify-content: center; margin: 18px 0 28px; }
-  .stat .n { font: 700 34px/1 ui-sans-serif, system-ui, sans-serif; color: var(--cream); }
-  .stat .k { font-size: 10px; letter-spacing: 0.22em; color: var(--teal); margin-top: 5px; text-transform: uppercase; }
+  #end-screen.won h2 { color: var(--gold); }
+  .end-sub { color: var(--cream-dim); font-size: 14px; margin-bottom: 22px; line-height: 1.5; }
+  .stats { display: flex; gap: 26px; justify-content: center; margin: 20px 0 28px; }
+  .stat .n { font: 700 32px/1 ui-sans-serif, system-ui, sans-serif; color: var(--cream); }
+  .stat .k { font-size: 9px; letter-spacing: 0.22em; color: var(--teal); margin-top: 6px; text-transform: uppercase; }
   .pause-inner { text-align: center; }
-  .pause-inner h2 { font: 700 64px/1 ui-serif, Georgia, serif; margin: 0 0 20px; }
+  .pause-inner h2 { font: 700 68px/1 ui-serif, Georgia, serif; margin: 0 0 10px; }
+  .pause-inner .tiny { margin-top: 0; margin-bottom: 22px; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #061f27; color: #f6ecd6; font: 500 18px/1.5 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.16em; z-index: 9; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="TIDEBOUND: a first-person island of blocks where the sea rises every tide"></canvas>
+<canvas id="game" aria-label="TIDEBOUND: a first-person voxel dive where sealed rooms fill with air"></canvas>
 <div id="underwater"></div>
 <div id="lowair"></div>
 <div id="hud" class="hidden">
-  <div id="tide-panel" class="panel">
-    <div class="label">TIDE</div>
-    <div class="big"><span id="tide-count">0</span> <span>/ 10</span></div>
-    <div id="tide-clock" class="row">NEXT TIDE IN 01:30</div>
-    <div id="sea-level" class="row">SEA LEVEL 20</div>
+  <div id="depth-panel" class="panel">
+    <div class="label">Depth</div>
+    <div class="big"><span id="depth">20</span> <span>m below</span></div>
+    <div id="current-clock" class="row">NEXT CURRENT IN 02:00</div>
+    <div id="current-line" class="row">CURRENTS SURVIVED <b id="currents">0</b> / 8</div>
+  </div>
+  <div id="compass">
+    <div id="compass-window"><div id="compass-ribbon"></div><div id="compass-needle"></div></div>
+    <div id="compass-read">SEA FLOOR</div>
   </div>
   <div id="score-panel" class="panel">
-    <div class="label">SCORE</div>
-    <div id="score" class="big">0</div>
-    <div id="pearls" class="row">PEARLS 0 · CACHES 0</div>
+    <div class="label">Score</div>
+    <div id="score" class="big">0000</div>
+    <div id="pearl-line" class="row">PEARLS <b id="pearls">0</b></div>
+    <div id="sealed-line" class="row">SEALED AIR <b id="sealed">0</b> CELLS</div>
   </div>
   <div id="air-wrap">
-    <div class="label">AIR</div>
-    <div id="air-track"><div id="air-fill"></div></div>
+    <div class="label">Breath</div>
+    <div id="air-bubbles"></div>
+    <div id="air-note">AIR POCKET · BREATHING</div>
   </div>
+  <div id="vent-note">AIR VENT · BREATH REFILLING</div>
   <div id="hotbar"></div>
-  <div id="help">WASD walk · Shift run · Space jump/swim · LMB break · RMB place · 1–8 / wheel pick · Esc pause</div>
+  <div id="help">WASD swim · Space ascend · Shift dive · LMB hold to mine · RMB place · 1–8 / wheel select · Esc pause</div>
   <div id="banner"><div class="kicker"></div><div class="line"></div></div>
 </div>
 <div id="crosshair" class="hidden"></div>
+
 <div id="title-screen" class="screen hidden">
   <div class="title-inner">
-    <div class="eyebrow">A rising-sea voxel island</div>
-    <h1 class="game-title">TIDEBOUND</h1>
-    <div class="tagline">The sea rises one block every tide.</div>
-    <p class="lore">Dig for pearls and driftwood before the water finds them. A pretty house will not save you — build walls without gaps, a roof, and a way up. Every 90 seconds the ocean climbs. Ten tides and the tide turns.</p>
-    <button id="play-btn" class="btn" type="button">Play</button>
+    <div class="eyebrow">A sunken voxel world</div>
+    <h1 class="game-title">TIDEBOUND <em>· Deep</em></h1>
+    <div class="tagline">Every room you seal becomes air.</div>
+    <p class="lore">The whole reef is under water. Build a watertight room and the sea cannot reach it, so it fills with <b>breathable air</b>. Every two minutes a <b>deep current</b> cracks the weak blocks of your home: a cracked shell leaks, and a flooded room is a drowned diver. Salvage pearls from clams and the wreck, follow the glowing vents, and survive <b>eight currents</b>.</p>
+    <button id="play-btn" class="btn" type="button">Dive</button>
     <div class="controls">
-      <div><b>WASD</b> walk</div><div><b>Mouse</b> look</div><div><b>Space</b> jump / swim</div>
-      <div><b>Left click</b> break</div><div><b>Right click</b> place</div><div><b>1–8 / wheel</b> pick block</div>
+      <div><b>WASD</b> swim</div><div><b>Mouse</b> look</div><div><b>Space / Shift</b> rise / dive</div><div><b>Esc</b> pause</div>
+      <div><b>Hold LMB</b> mine</div><div><b>RMB</b> place block</div><div><b>1–8 / wheel</b> pick</div><div><b>Q E</b> cycle</div>
     </div>
-    <div class="tiny">Sealed cells stay dry · Score = tides × 100 + pearls × 25</div>
+    <div class="tiny">Score = sealed air cells × 10 + pearls × 50 + currents × 100</div>
   </div>
 </div>
+
 <div id="end-screen" class="screen hidden">
   <div class="end-inner">
     <div class="eyebrow" id="end-kicker">RUN OVER</div>
-    <h2 id="end-title">THE SEA TOOK YOU</h2>
+    <h2 id="end-title">THE DEEP TOOK YOU</h2>
     <div class="end-sub" id="end-sub"></div>
     <div class="stats">
       <div class="stat"><div class="n" id="end-score">0</div><div class="k">Score</div></div>
-      <div class="stat"><div class="n" id="end-tides">0</div><div class="k">Tides</div></div>
+      <div class="stat"><div class="n" id="end-currents">0</div><div class="k">Currents</div></div>
       <div class="stat"><div class="n" id="end-pearls">0</div><div class="k">Pearls</div></div>
+      <div class="stat"><div class="n" id="end-sealed">0</div><div class="k">Air cells</div></div>
     </div>
-    <button id="restart-btn" class="btn" type="button">Restart</button>
+    <button id="restart-btn" class="btn" type="button">Dive again</button>
   </div>
 </div>
+
 <div id="pause-screen" class="screen hidden">
   <div class="pause-inner">
     <h2>PAUSED</h2>
+    <div class="tiny">The current waits for no diver.</div>
     <button id="resume-btn" class="btn" type="button">Resume</button>
     <div style="margin-top:14px"><button id="pause-restart-btn" class="btn ghost" type="button">Restart</button></div>
   </div>
 </div>
-<div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;background:#0c2530;color:#f6ecd6;font:500 18px/1.5 ui-sans-serif,system-ui,sans-serif;letter-spacing:0.12em;z-index:9;">WEAVING THE ISLAND…</div>
+
+<div id="loading">SINKING TO THE REEF…</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

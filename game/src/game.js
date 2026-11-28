@@ -1,20 +1,9 @@
-// The run itself: the 90-second tide clock, the air meter, score and pearls, applying a break or a
-// place (and letting the flood answer it), and the transitions between title, play, pause and the two
-// endings. This is the file that knows the rules of TIDEBOUND.
+// The run and its rules. Air only inside sealed rooms; the deep current returns every two minutes and
+// cracks the outside of whatever you built; pearls and treasure are the reason to leave home; eight
+// currents survived is "The Deep Accepts You", and zero breath is "The Deep Took You".
 
-import {
-  AIR,
-  BLOCKS,
-  CACHE,
-  HOTBAR,
-  PEARL,
-  PLAYER,
-  SCORE,
-  SEA_START,
-  STARTING_BLOCKS,
-  TIDE_SECONDS,
-  WIN_TIDES,
-} from './config.js';
+import { AIR, BLOCKS, CLAM, CHEST, STARTING_BLOCKS } from './block-registry.js';
+import { AIR as AIR_TUNING, CURRENT_SECONDS, HOUSE, PLAYER, SCORE, SEA_LEVEL, WIN_CURRENTS } from './config.js';
 
 export const MODE_TITLE = 'title';
 export const MODE_PLAY = 'play';
@@ -22,38 +11,62 @@ export const MODE_PAUSED = 'paused';
 export const MODE_LOST = 'lost';
 export const MODE_WON = 'won';
 
-export function createGame({ world, flood, water, renderer, controls, audio, hud, title }) {
+const BLOCK_PUFF = {
+  1: [0.82, 0.74, 0.55],
+  2: [0.82, 0.74, 0.55],
+  3: [0.55, 0.52, 0.46],
+  4: [0.24, 0.27, 0.31],
+  5: [0.3, 0.4, 0.3],
+  6: [0.68, 0.42, 0.44],
+  7: [0.76, 0.6, 0.4],
+  8: [0.6, 0.85, 0.85],
+  9: [0.9, 0.8, 0.72],
+  10: [0.78, 0.72, 0.76],
+  11: [0.55, 0.4, 0.26],
+  12: [0.32, 0.5, 0.28],
+  13: [0.75, 0.5, 0.25],
+  14: [0.3, 0.85, 0.75],
+  15: [0.95, 0.75, 0.4],
+  16: [0.85, 0.82, 0.72],
+  17: [0.7, 0.45, 0.55],
+  18: [0.5, 0.36, 0.2],
+};
+
+export function createGame({ world, air, renderer, controls, audio, hud, title, particles, vents, house, wreck, eel, seed }) {
   const game = {
     mode: MODE_TITLE,
-    tides: 0,
-    seaLevel: SEA_START,
-    tideRemaining: TIDE_SECONDS,
+    currents: 0,
+    currentRemaining: CURRENT_SECONDS,
     air: 1,
     pearls: 0,
-    caches: 0,
+    treasures: 0,
+    sealedCells: air.count,
     elapsed: 0,
     inventory: new Map(STARTING_BLOCKS),
     message: null,
     messageRemaining: 0,
+    cracks: new Map(),
+    mining: null,
     warningCooldown: 0,
-    splashCooldown: 0,
-    wasInWater: false,
-    lastTideSecond: -1,
+    eelCooldown: 0,
+    ventGlow: 0,
+    lastSecond: -1,
     best: 0,
+    flash: 0,
+    vibration: 0,
   };
-
   try {
-    game.best = Number.parseInt(window.localStorage.getItem('tidebound-best') ?? '0', 10) || 0;
+    game.best = Number.parseInt(window.localStorage.getItem('tidebound-deep-best') ?? '0', 10) || 0;
   } catch {
     game.best = 0;
   }
 
   function score() {
-    return game.tides * SCORE.tide + game.pearls * SCORE.pearl;
+    return game.sealedCells * SCORE.airCell + game.pearls * SCORE.pearl + game.currents * SCORE.current;
   }
 
-  function say(kicker, text, seconds = 3.4) {
-    game.message = { kicker, text };
+  function say(kicker, text, seconds = 3.6, tone = 'normal') {
+    game.message = { kicker, text, tone };
     game.messageRemaining = seconds;
   }
 
@@ -68,27 +81,63 @@ export function createGame({ world, flood, water, renderer, controls, audio, hud
     return true;
   }
 
-  /** The world answers a click: collect what breaks, spend what places, then re-flood. */
+  function crackKey(x, y, z) {
+    return `${x},${y},${z}`;
+  }
+
+  function refreshCracks() {
+    const list = [...game.cracks.values()];
+    if (game.mining && game.mining.progress > 0.08) {
+      const b = game.mining.block;
+      const stage = Math.max(1, Math.min(3, Math.ceil(game.mining.progress * 3)));
+      list.push({ x: b.x, y: b.y, z: b.z, stage });
+    }
+    renderer.setCracks(list);
+  }
+
+  function recomputeAir() {
+    const before = game.sealedCells;
+    air.recompute();
+    game.sealedCells = air.count;
+    const delta = air.count - before;
+    if (delta > 0) {
+      say('ROOM SEALED', `+${delta} air cells · it is dry in here`, 4.2, 'good');
+      audio.sealed();
+    } else if (delta < 0) {
+      say('THE SEA IS IN', `${Math.abs(delta)} air cells lost to the water`, 4.2, 'bad');
+      audio.flood();
+    }
+    return delta;
+  }
+
+  function colourOf(id) {
+    return BLOCK_PUFF[id] ?? [0.7, 0.7, 0.65];
+  }
+
   function applyEdit(edit) {
     if (edit.type === 'break') {
       const { x, y, z } = edit.block;
       const id = world.get(x, y, z);
       if (id === AIR) return;
-      world.set(x, y, z, AIR);
-      if (id === PEARL) {
+      const block = BLOCKS[id];
+      world.set(x, y, z, AIR, true);
+      game.cracks.delete(crackKey(x, y, z));
+      particles.puff(x + 0.5, y + 0.5, z + 0.5, colourOf(id), 14);
+      if (block.collect === 'pearl') {
         game.pearls += 1;
         audio.pearl();
-        say('PEARL FOUND', 'The sea pays for what you steal from it.', 2.4);
-      } else if (id === CACHE) {
-        game.pearls += 1;
-        game.caches += 1;
-        addBlock(HOTBAR[3], 4);
-        audio.cache();
-        say('DRIFTWOOD CACHE', '+1 pearl · +4 driftwood planks', 2.8);
-      } else {
+        say('PEARL', `A pearl in a giant clam · +${SCORE.pearl}`, 2.8, 'good');
+      } else if (block.collect === 'treasure') {
+        game.pearls += 3;
+        game.treasures += 1;
+        audio.treasure();
+        say('SUNKEN TREASURE', '+3 pearls · the wreck keeps its promise', 3.6, 'good');
+      } else if (id !== CLAM && id !== CHEST) {
         addBlock(id, 1);
-        audio.breakBlock();
+        audio.breakBlock(id);
       }
+      recomputeAir();
+      refreshCracks();
     } else {
       const { x, y, z } = edit.block;
       const nx = x + edit.normal.x;
@@ -97,36 +146,83 @@ export function createGame({ world, flood, water, renderer, controls, audio, hud
       const id = controls.blockId;
       if (!controls.canPlaceAt(nx, ny, nz)) return;
       if (!takeBlock(id)) {
-        say('EMPTY POCKETS', `Break more ${BLOCKS[id].name.toLowerCase()} first.`, 2);
+        say('EMPTY POCKETS', 'Break some of this material first', 2.2, 'bad');
         return;
       }
-      world.set(nx, ny, nz, id);
-      audio.placeBlock();
+      world.set(nx, ny, nz, id, true);
+      game.cracks.delete(crackKey(nx, ny, nz));
+      audio.placeBlock(id);
+      particles.puff(nx + 0.5, ny + 0.5, nz + 0.5, colourOf(id), 5);
+      recomputeAir();
+      refreshCracks();
     }
-    // Water is the world's answer: open a gap and it comes in, close one and it stays out.
-    flood.recompute();
-    water.rebuildAll();
   }
 
-  function riseTide() {
-    game.tides += 1;
-    game.seaLevel += 1;
-    game.tideRemaining = TIDE_SECONDS;
-    flood.setSeaLevel(game.seaLevel);
-    water.setSeaLevel(game.seaLevel);
-    audio.tideHorn();
-    if (game.tides >= WIN_TIDES) {
-      finish(true);
-      return;
+  /** One deep current: pick exposed blocks on the outside of the home and crack them. */
+  function applyCurrent() {
+    game.currents += 1;
+    game.currentRemaining = CURRENT_SECONDS;
+    audio.current();
+    game.vibration = 1;
+    const candidates = [];
+    const cx = HOUSE.x;
+    const cz = HOUSE.z;
+    const floor = HOUSE.floor;
+    // The shell house's exposed skin plus anything the diver has built and left wet.
+    for (let z = cz - 10; z <= cz + 20; z += 1) {
+      for (let x = cx - 14; x <= cx + 14; x += 1) {
+        for (let y = floor - 2; y <= floor + 16; y += 1) {
+          const id = world.get(x, y, z);
+          if (id === AIR || !BLOCKS[id].solid) continue;
+          if (world.isOpaque(x + 1, y, z) && world.isOpaque(x - 1, y, z) && world.isOpaque(x, y + 1, z) && world.isOpaque(x, y - 1, z) && world.isOpaque(x, y, z + 1) && world.isOpaque(x, y, z - 1)) continue;
+          if (!air.isWater(x + 1, y, z) && !air.isWater(x - 1, y, z) && !air.isWater(x, y + 1, z) && !air.isWater(x, y - 1, z) && !air.isWater(x, y, z + 1) && !air.isWater(x, y, z - 1)) continue;
+          candidates.push({ x, y, z, strength: BLOCKS[id].strength, id });
+        }
+      }
     }
-    say('THE TIDE RISES', `Sea level ${game.seaLevel} — the low ground is gone.`, 4.2);
+    for (const at of world.edits) {
+      const x = at % world.sizeX;
+      const rest = Math.floor(at / world.sizeX);
+      const z = rest % world.sizeZ;
+      const y = Math.floor(rest / world.sizeZ);
+      const id = world.get(x, y, z);
+      if (id === AIR) continue;
+      candidates.push({ x, y, z, strength: BLOCKS[id].strength, id });
+    }
+    // Weak blocks crack first; shuffle with a bias toward low strength.
+    candidates.sort((a, b) => a.strength - b.strength + (Math.random() - 0.5) * 1.8);
+    const hits = Math.min(candidates.length, 7 + game.currents * 2);
+    let broke = 0;
+    for (let i = 0; i < hits; i += 1) {
+      const c = candidates[i];
+      const key = crackKey(c.x, c.y, c.z);
+      const existing = game.cracks.get(key);
+      const stage = (existing?.stage ?? 0) + 1;
+      if (stage > c.strength) {
+        world.set(c.x, c.y, c.z, AIR, true);
+        game.cracks.delete(key);
+        particles.puff(c.x + 0.5, c.y + 0.5, c.z + 0.5, colourOf(c.id), 18);
+        broke += 1;
+      } else {
+        game.cracks.set(key, { x: c.x, y: c.y, z: c.z, stage });
+      }
+    }
+    if (broke > 0) {
+      const before = game.sealedCells;
+      recomputeAir();
+      if (air.count < before) say('WALL CRACKED', 'Your room is flooding — patch the shell!', 4.6, 'bad');
+      else say('WALL CRACKED', `${broke} blocks gave way to the current`, 3.6, 'bad');
+    } else {
+      say('DEEP CURRENT', 'Something on the shell is cracking. Patch it before the next one.', 4.4, 'bad');
+    }
+    refreshCracks();
+    if (game.currents >= WIN_CURRENTS) finish(true);
   }
 
   function finish(won) {
     if (game.mode !== MODE_PLAY) return;
     game.mode = won ? MODE_WON : MODE_LOST;
     controls.enabled = false;
-    renderer.setUnderwater(false);
     if (document.pointerLockElement) document.exitPointerLock();
     if (won) audio.win();
     else audio.lose();
@@ -134,12 +230,17 @@ export function createGame({ world, flood, water, renderer, controls, audio, hud
     if (finalScore > game.best) {
       game.best = finalScore;
       try {
-        window.localStorage.setItem('tidebound-best', String(finalScore));
+        window.localStorage.setItem('tidebound-deep-best', String(finalScore));
       } catch {
-        // Storage can be off; the run still counts this visit.
+        // The run still counts this visit.
       }
     }
-    title.showEnd(won ? 'won' : 'lost', { score: finalScore, tides: game.tides, pearls: game.pearls });
+    title.showEnd(won ? 'won' : 'lost', {
+      score: finalScore,
+      currents: game.currents,
+      pearls: game.pearls,
+      sealed: game.sealedCells,
+    });
     hud.hide();
   }
 
@@ -148,10 +249,10 @@ export function createGame({ world, flood, water, renderer, controls, audio, hud
     game.mode = MODE_PLAY;
     controls.enabled = true;
     game.air = 1;
-    game.tideRemaining = TIDE_SECONDS;
+    game.currentRemaining = CURRENT_SECONDS;
     hud.show();
     title.hideAll();
-    say('THE ISLAND IS YOURS', 'Build sealed. Build tall. The first tide comes in 90 seconds.', 4.5);
+    say('THE REEF IS YOURS', 'Break the driftwood hatch, seal it behind you: the room fills with air.', 5.2, 'normal');
     controls.dom.requestPointerLock?.();
   }
 
@@ -171,61 +272,135 @@ export function createGame({ world, flood, water, renderer, controls, audio, hud
     controls.dom.requestPointerLock?.();
   }
 
+  const ventList = vents ?? [];
+  let ventTick = 0;
+
   function update(dt) {
-    if (game.mode === MODE_PAUSED) return;
     if (game.mode !== MODE_PLAY) return;
     game.elapsed += dt;
-    controls.update(dt, (x, y, z) => flood.isWaterAt(x, y, z));
+    controls.update(dt, (x, y, z) => air.isWater(x, y, z), (x, y, z) => air.isAir(x, y, z));
     for (const edit of controls.consumeEdits()) applyEdit(edit);
+    game.mining = controls.updateMining(dt);
+    if (game.mining) refreshCracks();
 
-    // Tide clock.
-    game.tideRemaining -= dt;
-    const second = Math.ceil(game.tideRemaining);
-    if (second !== game.lastTideSecond) {
-      game.lastTideSecond = second;
-      if (second === 10) say('THE SEA STIRS', 'The tide turns in ten seconds.', 2.6);
+    // Air vents refill breath when the diver swims close enough to their rising column.
+    let nearVent = false;
+    for (const vent of ventList) {
+      if (Math.hypot(vent.x - controls.position.x, vent.z - controls.position.z) < AIR_TUNING.ventRadius
+        && Math.abs(vent.y - controls.position.y) < 12) {
+        nearVent = true;
+        break;
+      }
+    }
+    if (nearVent) game.air = Math.min(1, game.air + AIR_TUNING.ventRefill * dt);
+    ventTick += dt;
+    game.ventGlow = nearVent ? Math.min(1, game.ventGlow + dt * 3) : Math.max(0, game.ventGlow - dt * 2);
+
+    // Breath.
+    const head = controls.headInWater;
+    if (head) game.air = Math.max(0, game.air - dt / AIR_TUNING.seconds);
+    else game.air = Math.min(1, game.air + dt / AIR_TUNING.refill);
+    audio.setUnderwater(head);
+    if (head && !game.wasHead) audio.splash();
+    game.wasHead = head;
+    game.warningCooldown = Math.max(0, game.warningCooldown - dt);
+    if (head && game.air < 0.35 && game.warningCooldown <= 0) {
+      audio.heartbeat();
+      game.warningCooldown = 1.15;
+    }
+    if (game.air <= 0) {
+      finish(false);
+      return;
+    }
+
+    // The eel in the trench.
+    game.eelCooldown = Math.max(0, game.eelCooldown - dt);
+    if (eel?.head && game.eelCooldown <= 0) {
+      const d = Math.hypot(eel.head.x - controls.position.x, eel.head.y - controls.position.y, eel.head.z - controls.position.z);
+      if (d < 2.4) {
+        game.air = Math.max(0, game.air - 0.2);
+        game.eelCooldown = 4.5;
+        game.vibration = Math.max(game.vibration, 0.8);
+        audio.eelBite();
+        say('THE EEL BITES', 'Air −20% — get out of the trench', 3.2, 'bad');
+      }
+    }
+
+    // Deep current clock.
+    game.currentRemaining -= dt;
+    const second = Math.ceil(game.currentRemaining);
+    if (second !== game.lastSecond) {
+      game.lastSecond = second;
+      if (second === 10) say('THE WATER STIRS', 'Deep current in ten seconds', 2.6, 'bad');
       if (second === 3) audio.warning();
     }
-    if (game.tideRemaining <= 0) riseTide();
-    if (game.mode !== MODE_PLAY) return;
-
-    // Air: only the head matters; the meter drains under water and fills in the open.
-    const head = flood.isWaterAt(controls.position.x, controls.position.y + PLAYER.eye, controls.position.z);
-    controls.headInWater = head;
-    if (head) game.air = Math.max(0, game.air - dt / PLAYER.airSeconds);
-    else game.air = Math.min(1, game.air + dt / 3.2);
-    audio.setUnderwater(head);
-    renderer.setUnderwater(head);
-    if (head && !game.wasInWater) audio.splash();
-    game.wasInWater = head;
-    game.warningCooldown = Math.max(0, game.warningCooldown - dt);
-    if (head && game.air < 0.36 && game.warningCooldown <= 0) {
-      audio.warning();
-      game.warningCooldown = 1.25;
+    if (game.currentRemaining <= 0) {
+      applyCurrent();
+      if (game.mode !== MODE_PLAY) return;
     }
-    if (game.air <= 0) finish(false);
 
+    game.vibration = Math.max(0, game.vibration - dt * 0.8);
     if (game.messageRemaining > 0) {
       game.messageRemaining -= dt;
       if (game.messageRemaining <= 0) game.message = null;
     }
   }
 
+  function heading() {
+    let deg = ((-controls.yaw * 180) / Math.PI) % 360;
+    if (deg < 0) deg += 360;
+    return deg;
+  }
+
   function hudState() {
+    const compass = heading();
     return {
-      tides: game.tides,
-      tideRemaining: game.tideRemaining,
-      seaLevel: game.seaLevel,
-      score: score(),
-      pearls: game.pearls,
-      caches: game.caches,
       air: game.air,
       headInWater: controls.headInWater,
+      headInAir: controls.headInAir,
+      currents: game.currents,
+      currentRemaining: game.currentRemaining,
+      score: score(),
+      pearls: game.pearls,
+      treasures: game.treasures,
+      sealedCells: game.sealedCells,
+      depth: Math.max(0, Math.round(SEA_LEVEL - controls.position.y)),
+      compass,
       selected: controls.selected,
       inventory: game.inventory,
       message: game.message,
+      nearVent: game.ventGlow,
+      cracks: game.cracks.size,
+      best: game.best,
     };
   }
 
-  return { game, start, pause, resume, update, applyEdit, riseTide, finish, score, hudState, say, mode: () => game.mode };
+  function atmosphereState() {
+    return {
+      headInAir: controls.headInAir,
+      eyeY: controls.position.y + PLAYER.eye,
+      air: game.air,
+      headInWater: controls.headInWater,
+    };
+  }
+
+  return {
+    game,
+    start,
+    pause,
+    resume,
+    update,
+    applyEdit,
+    applyCurrent,
+    finish,
+    score,
+    hudState,
+    atmosphereState,
+    say,
+    refreshCracks,
+    mode: () => game.mode,
+    setMining: (m) => {
+      game.mining = m;
+    },
+  };
 }

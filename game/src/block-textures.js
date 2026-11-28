@@ -1,15 +1,16 @@
-// The game's own block art, painted pixel by pixel into one canvas atlas: warm sand, pink coral
-// stone, dark basalt, sea-worn planks, woven palm thatch, shell brick, kelp clay, a glowing lantern
-// shell and the two things worth finding (a pearl and a driftwood cache). No borrowed textures.
+// The game's own block art: forty-four 16×16 pixel tiles painted in code, three variants for most
+// materials, into one atlas. Sand, rippled sand, gravel, basalt columns, mossy basalt, porous coral
+// stone, brain coral, sea-glass, nacre shell plate, pearl brick, driftwood, kelp, sponge, glow-ore,
+// lantern jelly, giant clams, coral branches and a treasure chest. No borrowed textures.
 
 import { createRandom } from './random.js';
 
-export const TILE_PX = 32;
-export const ATLAS_COLS = 4;
+export const TILE_PX = 16;
+export const ATLAS_COLS = 8;
+export const ATLAS_ROWS = 6;
 export const ATLAS_PX = TILE_PX * ATLAS_COLS;
-const ATLAS_ROWS = 4;
 
-/** A block's atlas tile as UV corners, inset half a texel so nearest sampling never bleeds. */
+/** A tile's UV box in the atlas, inset half a texel so nearest sampling never bleeds. */
 export function tileUV(tile) {
   const col = tile % ATLAS_COLS;
   const row = Math.floor(tile / ATLAS_COLS);
@@ -21,18 +22,12 @@ export function tileUV(tile) {
   return [u0, v0, u1, v1];
 }
 
-function speckle(ctx, random, x0, y0, color, count, size = 1) {
-  ctx.fillStyle = color;
-  for (let i = 0; i < count; i += 1) {
-    ctx.fillRect(x0 + Math.floor(random() * TILE_PX), y0 + Math.floor(random() * TILE_PX), size, size);
-  }
-}
+const S = TILE_PX;
 
-function pixels(ctx, random, x0, y0, colors, chance = 0.35) {
-  for (let y = 0; y < TILE_PX; y += 1) {
-    for (let x = 0; x < TILE_PX; x += 1) {
-      const r = random();
-      if (r < chance) {
+function paint(ctx, x0, y0, random, colors, chance) {
+  for (let y = 0; y < S; y += 1) {
+    for (let x = 0; x < S; x += 1) {
+      if (random() < chance) {
         ctx.fillStyle = colors[Math.floor(random() * colors.length)];
         ctx.fillRect(x0 + x, y0 + y, 1, 1);
       }
@@ -40,236 +35,503 @@ function pixels(ctx, random, x0, y0, colors, chance = 0.35) {
   }
 }
 
-function sandTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#e4cf97';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#ddc68e', '#ecd9a6', '#d5bd85', '#f0e0b7'], 0.28);
-  for (let i = 0; i < 8; i += 1) {
-    const x = x0 + Math.floor(random() * 30);
-    const y = y0 + Math.floor(random() * 32);
-    ctx.fillStyle = '#cdb37c';
-    ctx.fillRect(x, y, 2, 1);
+function dots(ctx, x0, y0, random, color, count, size = 1) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < count; i += 1) {
+    ctx.fillRect(x0 + Math.floor(random() * S), y0 + Math.floor(random() * S), size, size);
   }
-  speckle(ctx, random, x0, y0, '#f8ebc2', 6);
 }
 
-function coralTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#c0766d';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#b96d64', '#c98076', '#b2675f'], 0.22);
-  // Coral fans: pale branching strokes growing up the face.
-  ctx.strokeStyle = '#e8b7ab';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 3; i += 1) {
-    let x = x0 + 5 + Math.floor(random() * 22);
-    let y = y0 + 28;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let s = 0; s < 4; s += 1) {
-      x += Math.floor(random() * 5) - 2;
-      y -= 5 + Math.floor(random() * 3);
-      ctx.lineTo(x, y);
+function base(ctx, x0, y0, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x0, y0, S, S);
+}
+
+function sandTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#d8c38d');
+    paint(ctx, x0, y0, random, ['#d2bd86', '#dfcb97', '#cbb57d', '#e4d2a0'], 0.34);
+    // A few pale grains and tiny shell chips.
+    for (let i = 0; i < 5; i += 1) {
+      const x = x0 + 1 + Math.floor(random() * 14);
+      const y = y0 + 1 + Math.floor(random() * 14);
+      ctx.fillStyle = '#f1e3bb';
+      ctx.fillRect(x, y, 2, 1);
+      ctx.fillStyle = '#b9a36f';
+      ctx.fillRect(x, y + 1, 1, 1);
     }
-    ctx.stroke();
-  }
-  speckle(ctx, random, x0, y0, '#f0d2c6', 10);
-}
-
-function basaltTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#3a3f47';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#32363d', '#434952', '#2c3036', '#4b525c'], 0.55);
-  // Angular columns, like a cooling lava flow.
-  ctx.strokeStyle = '#23272c';
-  for (let i = 0; i < 4; i += 1) {
-    const x = x0 + 2 + i * 8 + Math.floor(random() * 2);
-    ctx.beginPath();
-    ctx.moveTo(x, y0);
-    ctx.lineTo(x + Math.floor(random() * 5) - 2, y0 + TILE_PX);
-    ctx.stroke();
-  }
-  speckle(ctx, random, x0, y0, '#5c6470', 14);
-}
-
-function plankTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#a67a50';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  for (let y = 0; y < TILE_PX; y += 8) {
-    ctx.fillStyle = y % 16 === 0 ? '#b3875a' : '#9a7049';
-    ctx.fillRect(x0, y0 + y, TILE_PX, 8);
-    ctx.fillStyle = '#6f4e30';
-    ctx.fillRect(x0, y0 + y + 7, TILE_PX, 1);
-  }
-  ctx.strokeStyle = '#8a6540';
-  for (let i = 0; i < 9; i += 1) {
-    const y = y0 + Math.floor(random() * 32);
-    ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x0 + TILE_PX, y + Math.floor(random() * 3) - 1);
-    ctx.stroke();
-  }
-  speckle(ctx, random, x0, y0, '#c49a6c', 12);
-  speckle(ctx, random, x0, y0, '#5e4228', 8);
-}
-
-function thatchTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#bd9542';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  for (let i = 0; i < 6; i += 1) {
-    ctx.strokeStyle = i % 2 === 0 ? '#9b762f' : '#d4ae5c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0 + 2 + i * 6);
-    ctx.lineTo(x0 + TILE_PX, y0 + 1 + i * 6);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 24; i += 1) {
-    const x = x0 + Math.floor(random() * 32);
-    const y = y0 + Math.floor(random() * 32);
-    ctx.strokeStyle = random() > 0.5 ? '#e5c878' : '#7d5d23';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 2, y + 4);
-    ctx.stroke();
-  }
-}
-
-function shellBrickTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#cbb99f';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  // Two courses of shell-white bricks with a pink spiral in each.
-  for (let row = 0; row < 2; row += 1) {
-    for (let col = 0; col < 2; col += 1) {
-      const bx = x0 + col * 16;
-      const by = y0 + row * 16;
-      ctx.fillStyle = '#e9dfcc';
-      ctx.fillRect(bx + 1, by + 1, 14, 14);
-      ctx.fillStyle = '#f6efe0';
-      ctx.fillRect(bx + 2, by + 2, 12, 3);
-      ctx.strokeStyle = '#d99aa2';
+    if (v === 2) {
+      ctx.fillStyle = '#b8a06b';
       ctx.beginPath();
-      ctx.arc(bx + 8, by + 8, 4, 0, Math.PI * 1.6);
-      ctx.stroke();
-      ctx.fillStyle = '#eab3b8';
-      ctx.fillRect(bx + 7, by + 7, 2, 2);
-    }
-  }
-  speckle(ctx, random, x0, y0, '#f7f1e4', 10);
-  speckle(ctx, random, x0, y0, '#b9a68b', 8);
-}
-
-function kelpClayTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#4f7a66';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#456e5b', '#5b8973', '#3d6453', '#67977f'], 0.5);
-  // Kelp ribbons pressed into the clay.
-  for (let i = 0; i < 4; i += 1) {
-    ctx.strokeStyle = i % 2 === 0 ? '#2f5f44' : '#7fae8d';
-    ctx.lineWidth = 2;
-    let x = x0 + 4 + i * 8;
-    ctx.beginPath();
-    ctx.moveTo(x, y0 + 30);
-    for (let s = 0; s < 6; s += 1) {
-      x += Math.floor(random() * 5) - 2;
-      ctx.lineTo(x, y0 + 26 - s * 4);
-    }
-    ctx.stroke();
-  }
-  speckle(ctx, random, x0, y0, '#9cc6a8', 8);
-}
-
-function lanternTile(ctx, x0, y0, random) {
-  ctx.fillStyle = '#e7c374';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  // A shell frame around a warm, lit centre.
-  ctx.strokeStyle = '#b08a45';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(x0 + 2, y0 + 2, 28, 28);
-  ctx.strokeStyle = '#f9e7ad';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i += 1) {
-    ctx.beginPath();
-    ctx.arc(x0 + 16, y0 + 16, 3 + i * 3, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#fff6d2';
-  ctx.fillRect(x0 + 12, y0 + 12, 8, 8);
-  ctx.fillStyle = '#d9a94e';
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    ctx.fillRect(x0 + 16 + Math.round(Math.cos(a) * 11) - 1, y0 + 16 + Math.round(Math.sin(a) * 11) - 1, 2, 2);
-  }
-  speckle(ctx, random, x0, y0, '#fff3c4', 8);
-}
-
-function pearlTile(ctx, x0, y0, random) {
-  // A coral shell cradling one luminous pearl, ringed by small ones.
-  ctx.fillStyle = '#1e4d55';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#265a63', '#17434b', '#2f6a70'], 0.45);
-  ctx.strokeStyle = '#7fb7b0';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i / 8) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(x0 + 16, y0 + 16);
-    ctx.lineTo(x0 + 16 + Math.cos(angle) * 15, y0 + 16 + Math.sin(angle) * 15);
-    ctx.stroke();
-  }
-  const pearls = [[16, 16, 8], [26, 8, 3], [7, 26, 3]];
-  for (const [px, py, r] of pearls) {
-    for (let ring = r; ring > 0; ring -= 1) {
-      const t = ring / r;
-      ctx.fillStyle = `rgb(${Math.round(186 + 62 * t)},${Math.round(226 + 27 * t)},${Math.round(236 + 17 * t)})`;
-      ctx.beginPath();
-      ctx.arc(x0 + px, y0 + py, ring, 0, Math.PI * 2);
+      ctx.arc(x0 + 5, y0 + 11, 2, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#ffffff';
+    dots(ctx, x0, y0, random, '#f6e9c4', 8);
+  };
+}
+
+function rippledTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#d4bf8b');
+    for (let y = 0; y < S; y += 1) {
+      const phase = (y + v * 2) * 0.72;
+      const wave = Math.sin(phase + 0.4) * 1.6;
+      for (let x = 0; x < S; x += 1) {
+        const wobble = Math.sin(x * 0.85 + phase) * 0.9;
+        const band = Math.sin((y + wobble) * 1.15 + phase) > 0.2;
+        ctx.fillStyle = band ? '#c7b17c' : '#dfcc97';
+        if (random() < 0.16) ctx.fillStyle = band ? '#e8d6a4' : '#bda772';
+        const px = x0 + x;
+        const py = y0 + Math.round(y + 0);
+        if (Math.abs(((x + wave * 0.5) | 0) % 3) === 0) ctx.fillRect(px, py, 1, 1);
+      }
+    }
+    ctx.strokeStyle = 'rgba(240, 226, 187, 0.55)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      const yy = y0 + 3 + i * 5;
+      for (let x = 0; x <= S; x += 2) ctx.lineTo(x0 + x, yy + Math.sin(x * 0.8 + i) * 1.2);
+      ctx.stroke();
+    }
+    dots(ctx, x0, y0, random, '#efe0b4', 7);
+  };
+}
+
+function gravelTile() {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#83796b');
+    paint(ctx, x0, y0, random, ['#786e60', '#8e8475', '#6c6357', '#9b9080'], 0.5);
+    for (let i = 0; i < 13; i += 1) {
+      const x = x0 + 1 + Math.floor(random() * 13);
+      const y = y0 + 1 + Math.floor(random() * 13);
+      const r = 1 + Math.floor(random() * 2);
+      ctx.fillStyle = ['#a89c8b', '#6a6156', '#b6ab99', '#5c554b'][i % 4];
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.8, random() * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x - r, y - r, 1, 1);
+    }
+    dots(ctx, x0, y0, random, '#c9bfae', 6);
+  };
+}
+
+function basaltTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#353b44');
+    paint(ctx, x0, y0, random, ['#2e343c', '#3f4651', '#292e35', '#4a525e'], 0.5);
+    // Cooling columns: dark seams with a lit left edge.
+    for (let i = 0; i < 3; i += 1) {
+      const x = x0 + 2 + ((i * 5 + v) % 13);
+      ctx.fillStyle = '#20242a';
+      ctx.fillRect(x, y0, 1, S);
+      ctx.fillStyle = '#59616d';
+      ctx.fillRect(x + 1, y0, 1, S);
+    }
+    ctx.fillStyle = '#1d2127';
+    ctx.fillRect(x0, y0 + 5 + v, S, 1);
+    ctx.fillRect(x0, y0 + 12, S, 1);
+    dots(ctx, x0, y0, random, '#646d7a', 10);
+    dots(ctx, x0, y0, random, '#87919f', 4);
+  };
+}
+
+function mossyTile(v) {
+  const baseTile = basaltTile(v);
+  return (ctx, x0, y0, random) => {
+    baseTile(ctx, x0, y0, random);
+    ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 16; i += 1) {
+      const x = x0 + Math.floor(random() * S);
+      const y = y0 + Math.floor(random() * S);
+      ctx.fillStyle = random() < 0.5 ? '#4c6b45' : '#3d5a3c';
+      ctx.fillRect(x, y, 1 + Math.floor(random() * 3), 1 + Math.floor(random() * 2));
+    }
+    ctx.globalAlpha = 1;
+    dots(ctx, x0, y0, random, '#7fa06a', 6);
+  };
+}
+
+function coralStoneTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#b06f72');
+    paint(ctx, x0, y0, random, ['#a8676b', '#b97b7d', '#9c5d62', '#c18686'], 0.42);
+    // Porous pits and pale polyp rings.
+    for (let i = 0; i < 10; i += 1) {
+      const x = x0 + 1 + Math.floor(random() * 13);
+      const y = y0 + 1 + Math.floor(random() * 13);
+      ctx.fillStyle = '#7d474e';
+      ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = '#d49a94';
+      ctx.fillRect(x, y, 1, 1);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const x = x0 + 3 + i * 4 + v;
+      const y = y0 + 3 + ((i * 5) % 10);
+      ctx.strokeStyle = '#e0b2a8';
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    dots(ctx, x0, y0, random, '#f0c7ba', 7);
+  };
+}
+
+function brainCoralTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#c7a06c');
+    paint(ctx, x0, y0, random, ['#bf9663', '#d0ab76', '#b78c5c'], 0.3);
+    // The maze of a brain coral: two offset sine families.
+    for (let y = 0; y < S; y += 1) {
+      for (let x = 0; x < S; x += 1) {
+        const a = Math.sin((x + Math.sin(y * 0.6 + v) * 2.2) * 0.9 + y * 0.35);
+        const b = Math.sin((y + Math.cos(x * 0.55) * 2.4) * 1.1 - x * 0.3);
+        if (a + b > 0.9) {
+          ctx.fillStyle = '#8c673f';
+          ctx.fillRect(x0 + x, y0 + y, 1, 1);
+        } else if (a + b < -1.0) {
+          ctx.fillStyle = '#e2c18d';
+          ctx.fillRect(x0 + x, y0 + y, 1, 1);
+        }
+      }
+    }
+    dots(ctx, x0, y0, random, '#f1d8a9', 6);
+  };
+}
+
+function seaGlassTile(v) {
+  return (ctx, x0, y0, random) => {
+    ctx.clearRect(x0, y0, S, S);
+    ctx.fillStyle = v === 0 ? 'rgba(126, 201, 198, 0.52)' : 'rgba(142, 195, 214, 0.5)';
+    ctx.fillRect(x0, y0, S, S);
+    ctx.fillStyle = 'rgba(224, 250, 242, 0.35)';
+    ctx.fillRect(x0, y0, S, 2);
+    ctx.fillRect(x0, y0, 2, S);
+    ctx.strokeStyle = 'rgba(230, 255, 250, 0.65)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i += 1) {
+      const x = x0 + 2 + i * 5;
+      ctx.beginPath();
+      ctx.moveTo(x, y0 + 14);
+      ctx.lineTo(x + 4, y0 + 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const x = x0 + 2 + Math.floor(random() * 12);
+      const y = y0 + 2 + Math.floor(random() * 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.strokeStyle = 'rgba(70, 120, 120, 0.7)';
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, S - 1, S - 1);
+  };
+}
+
+function shellPlateTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#efe0cd');
+    // Nacre: a few broad, calm bands that shift from cream to a faint coral pink.
+    const bands = ['#f3e7d6', '#efdfd0', '#f6ead9', '#ecd7c6', '#f1e2d2'];
+    for (let y = 0; y < S; y += 1) {
+      const band = bands[(Math.floor(y / 4) + v) % bands.length];
+      ctx.fillStyle = band;
+      ctx.fillRect(x0, y0 + y, S, 1);
+    }
+    // A soft pearly sheen across part of the plate.
+    const sheen = ctx.createLinearGradient(x0, y0, x0 + S, y0 + S);
+    sheen.addColorStop(0, 'rgba(255, 252, 245, 0)');
+    sheen.addColorStop(0.45 + v * 0.05, 'rgba(255, 252, 245, 0.45)');
+    sheen.addColorStop(1, 'rgba(226, 190, 184, 0.12)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x0, y0, S, S);
+    // One fine growth line, and a pale radial rib.
+    ctx.strokeStyle = 'rgba(186, 152, 140, 0.35)';
     ctx.beginPath();
-    ctx.arc(x0 + px - Math.max(1, r / 3), y0 + py - Math.max(1, r / 3), Math.max(1, r / 3), 0, Math.PI * 2);
+    ctx.moveTo(x0, y0 + 8 + v);
+    ctx.lineTo(x0 + S, y0 + 8 + v);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.5)';
+    ctx.fillRect(x0 + 3 + v * 4, y0, 1, S);
+    dots(ctx, x0, y0, random, '#fff7ec', 4);
+  };
+}
+
+function pearlBrickTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#b6a8b0');
+    ctx.fillStyle = '#a2949d';
+    ctx.fillRect(x0, y0, S, S);
+    // Two courses, offset, each brick with a pearl at its heart.
+    for (let row = 0; row < 2; row += 1) {
+      const y = y0 + row * 8;
+      const offset = row === 0 ? 0 : -4;
+      for (let col = -1; col < 3; col += 1) {
+        const x = x0 + col * 8 + offset + 2;
+        ctx.fillStyle = row === 0 ? '#ded0d6' : '#d6c7ce';
+        ctx.fillRect(x, y + 1, 7, 6);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x + 1, y + 2, 5, 1);
+        const px = x + 3 + (v % 2);
+        const py = y + 3;
+        ctx.fillStyle = '#f3eef4';
+        ctx.beginPath();
+        ctx.arc(px + 0.5, py + 0.5, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#d9cbd8';
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+    dots(ctx, x0, y0, random, '#f2ecf3', 5);
+    dots(ctx, x0, y0, random, '#7c6b75', 4);
+  };
+}
+
+function driftwoodTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#8c6a45');
+    for (let y = 0; y < S; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? '#9a7850' : '#84613e';
+      ctx.fillRect(x0, y0 + y, S, 4);
+      ctx.fillStyle = '#5e432a';
+      ctx.fillRect(x0, y0 + y + 3, S, 1);
+      // Grain.
+      ctx.fillStyle = 'rgba(112, 82, 51, 0.7)';
+      for (let i = 0; i < 4; i += 1) {
+        ctx.fillRect(x0 + Math.floor(random() * 15), y0 + y + Math.floor(random() * 3), 2, 1);
+      }
+      ctx.fillStyle = 'rgba(196, 164, 116, 0.5)';
+      ctx.fillRect(x0, y0 + y + 1, S, 1);
+    }
+    if (v === 1) {
+      // A sea-worn knot.
+      ctx.fillStyle = '#5a3f28';
+      ctx.beginPath();
+      ctx.ellipse(x0 + 8, y0 + 8, 2.5, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a98457';
+      ctx.fillRect(x0 + 7, y0 + 7, 2, 1);
+    }
+    if (v === 2) {
+      // Rusted iron nail.
+      ctx.fillStyle = '#4b4a44';
+      ctx.fillRect(x0 + 11, y0 + 6, 2, 2);
+      ctx.fillStyle = '#7a6a50';
+      ctx.fillRect(x0 + 11, y0 + 5, 1, 1);
+    }
+    dots(ctx, x0, y0, random, '#b99663', 5);
+  };
+}
+
+function kelpTile(v) {
+  return (ctx, x0, y0, random) => {
+    ctx.clearRect(x0, y0, S, S);
+    // Translucent olive ribbons rising through the tile.
+    for (let ribbon = 0; ribbon < 3; ribbon += 1) {
+      const cx = 2 + ribbon * 5 + v;
+      for (let y = 0; y < S; y += 1) {
+        const sway = Math.sin(y * 0.5 + ribbon * 2) * 1.5 + (v === 1 ? 1 : -1);
+        const w = 2 + (ribbon % 2);
+        const x = Math.round(cx + sway);
+        ctx.fillStyle = ribbon % 2 === 0 ? '#4f7b3c' : '#679a4a';
+        ctx.fillRect(x0 + x, y0 + y, w, 1);
+      }
+      ctx.fillStyle = '#3a5e2d';
+      ctx.fillRect(x0 + Math.round(cx - 1), y0 + 2, 1, S - 4);
+      // Bladder floats.
+      ctx.fillStyle = '#a4c46a';
+      ctx.fillRect(x0 + Math.round(cx + 1), y0 + 4 + ribbon * 3, 2, 2);
+    }
+    for (let i = 0; i < 8; i += 1) {
+      ctx.fillStyle = 'rgba(184, 216, 121, 0.8)';
+      ctx.fillRect(x0 + Math.floor(random() * S), y0 + Math.floor(random() * S), 1, 1);
+    }
+  };
+}
+
+function spongeTile() {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#c9863f');
+    paint(ctx, x0, y0, random, ['#bd7a37', '#d6944b', '#b06f30', '#e0a35a'], 0.45);
+    for (let i = 0; i < 12; i += 1) {
+      const x = x0 + 1 + Math.floor(random() * 13);
+      const y = y0 + 1 + Math.floor(random() * 13);
+      const r = 1 + Math.floor(random() * 2);
+      ctx.fillStyle = '#7a4a1e';
+      ctx.beginPath();
+      ctx.arc(x + 0.5, y + 0.5, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e9b06b';
+      ctx.fillRect(x, y, 1, 1);
+    }
+    dots(ctx, x0, y0, random, '#f3c382', 7);
+  };
+}
+
+function glowOreTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#2c3b40');
+    paint(ctx, x0, y0, random, ['#253338', '#34464c', '#1f2c31', '#3d5258'], 0.5);
+    // Bright turquoise veins running through the rock.
+    for (let vein = 0; vein < 3; vein += 1) {
+      let x = x0 + 2 + vein * 4 + v;
+      let y = y0 + 13;
+      for (let step = 0; step < 12; step += 1) {
+        ctx.fillStyle = '#2fb8a8';
+        ctx.fillRect(x, y, 2, 1);
+        ctx.fillStyle = '#8ff3da';
+        ctx.fillRect(x, y, 1, 1);
+        x += random() < 0.52 ? 1 : -1;
+        y -= 1;
+        if (x < x0 + 1) x = x0 + 1;
+        if (x > x0 + 13) x = x0 + 13;
+      }
+    }
+    // Emissive crystals at the vein hearts.
+    for (let i = 0; i < 4; i += 1) {
+      const x = x0 + 3 + Math.floor(random() * 10);
+      const y = y0 + 3 + Math.floor(random() * 10);
+      ctx.fillStyle = '#c8fff1';
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillStyle = 'rgba(94, 246, 215, 0.5)';
+      ctx.fillRect(x - 1, y, 3, 1);
+      ctx.fillRect(x, y - 1, 1, 3);
+    }
+    dots(ctx, x0, y0, random, '#59d7c4', 6);
+  };
+}
+
+function lanternJellyTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#6b4c3a');
+    // A hanging jelly: bell, glowing heart, trailing tentacles.
+    ctx.fillStyle = 'rgba(255, 186, 92, 0.28)';
+    ctx.beginPath();
+    ctx.arc(x0 + 8, y0 + 7, 6, Math.PI, Math.PI * 2);
     ctx.fill();
-  }
-  speckle(ctx, random, x0, y0, '#eafaff', 5);
+    ctx.fillStyle = '#ffcf7a';
+    ctx.beginPath();
+    ctx.arc(x0 + 8, y0 + 8, 4.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff2c4';
+    ctx.beginPath();
+    ctx.arc(x0 + 8, y0 + 8, 2, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8a64f';
+    ctx.fillRect(x0 + 3, y0 + 8, 10, 1);
+    for (let i = 0; i < 4; i += 1) {
+      const x = x0 + 4 + i * 3;
+      ctx.fillStyle = i % 2 === 0 ? '#f0bd6d' : '#c98d43';
+      for (let y = 9; y < 15; y += 1) ctx.fillRect(x + Math.round(Math.sin(y * 0.9 + i + v) * 0.8), y0 + y, 1, 1);
+    }
+    ctx.fillStyle = 'rgba(42, 26, 18, 0.9)';
+    ctx.fillRect(x0, y0, S, 1);
+    ctx.fillRect(x0, y0, 1, S);
+    ctx.fillRect(x0, y0 + 15, S, 1);
+    ctx.fillRect(x0 + 15, y0, 1, S);
+    dots(ctx, x0, y0, random, '#ffe6ab', 5);
+  };
 }
 
-function cacheTile(ctx, x0, y0, random) {
-  // A lashed driftwood crate, half buried.
-  ctx.fillStyle = '#8a6a45';
-  ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  for (let y = 0; y < 32; y += 7) {
-    ctx.fillStyle = y % 14 === 0 ? '#a98457' : '#94734e';
-    ctx.fillRect(x0 + 2, y0 + y, 28, 6);
-  }
-  ctx.strokeStyle = '#5f452c';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x0 + 2, y0 + 2, 28, 28);
-  ctx.beginPath();
-  ctx.moveTo(x0 + 2, y0 + 2);
-  ctx.lineTo(x0 + 30, y0 + 30);
-  ctx.moveTo(x0 + 30, y0 + 2);
-  ctx.lineTo(x0 + 2, y0 + 30);
-  ctx.stroke();
-  ctx.strokeStyle = '#d8c49a';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x0 + 2, y0 + 2);
-  ctx.lineTo(x0 + 30, y0 + 30);
-  ctx.stroke();
-  speckle(ctx, random, x0, y0, '#c8a973', 12);
+function clamTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#6d8a83');
+    // A fan-shaped shell with radial ribs and a pearl in its mouth.
+    ctx.fillStyle = '#cbbfa8';
+    ctx.beginPath();
+    ctx.moveTo(x0 + 8, y0 + 14);
+    ctx.lineTo(x0 + 2, y0 + 4);
+    ctx.quadraticCurveTo(x0 + 8, y0 + 1, x0 + 14, y0 + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#9c8f78';
+    for (let i = 0; i < 6; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + 8, y0 + 14);
+      ctx.lineTo(x0 + 3 + i * 2, y0 + 3 + (i % 2));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f6efe3';
+    ctx.fillRect(x0 + 6, y0 + 10, 4, 1);
+    ctx.fillStyle = v === 0 ? '#f2fbfd' : '#fbeef1';
+    ctx.beginPath();
+    ctx.arc(x0 + 8, y0 + 10, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x0 + 7, y0 + 9, 1, 1);
+    dots(ctx, x0, y0, random, '#e9ddc7', 5);
+  };
 }
 
+function coralBranchTile(v) {
+  return (ctx, x0, y0, random) => {
+    ctx.clearRect(x0, y0, S, S);
+    const palette = [
+      ['#d9808f', '#f0a4ae'],
+      ['#de9a52', '#f2bd74'],
+      ['#a87fd0', '#c8a6e8'],
+    ][v % 3];
+    // A branching fan growing up from the bottom of the tile.
+    for (let branch = 0; branch < 4; branch += 1) {
+      let x = x0 + 4 + branch * 3;
+      let y = y0 + 15;
+      for (let step = 0; step < 11; step += 1) {
+        ctx.fillStyle = palette[step % 2];
+        ctx.fillRect(x, y, 2, 1);
+        y -= 1;
+        if (step % 3 === 2) x += random() < 0.5 ? -1 : 1;
+      }
+      ctx.fillStyle = 'rgba(255, 240, 220, 0.75)';
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let i = 0; i < 7; i += 1) ctx.fillRect(x0 + 2 + Math.floor(random() * 12), y0 + 2 + Math.floor(random() * 12), 1, 1);
+  };
+}
+
+function chestTile() {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#6d4c2e');
+    for (let y = 0; y < S; y += 4) {
+      ctx.fillStyle = y < 6 ? '#7f5a36' : '#684a2c';
+      ctx.fillRect(x0, y0 + y, S, 4);
+      ctx.fillStyle = '#4a3220';
+      ctx.fillRect(x0, y0 + y + 3, S, 1);
+    }
+    ctx.fillStyle = '#c9a45a';
+    ctx.fillRect(x0, y0 + 6, S, 2);
+    ctx.fillRect(x0 + 6, y0, 2, S);
+    ctx.fillRect(x0 + 12, y0, 1, S);
+    ctx.fillStyle = '#4a3a20';
+    ctx.fillRect(x0 + 6, y0 + 6, 4, 4);
+    ctx.fillStyle = '#ffe6a8';
+    ctx.fillRect(x0 + 7, y0 + 7, 2, 2);
+    ctx.fillStyle = '#8a6a3a';
+    ctx.fillRect(x0 + 1, y0 + 1, S - 2, 1);
+    dots(ctx, x0, y0, random, '#a98457', 6);
+  };
+}
+
+/** The 44 tile painters, in atlas order, matching block-registry's tile ranges. */
 const PAINTERS = [
-  sandTile,
-  coralTile,
-  basaltTile,
-  plankTile,
-  thatchTile,
-  shellBrickTile,
-  kelpClayTile,
-  lanternTile,
-  pearlTile,
-  cacheTile,
+  ...Array.from({ length: 3 }, (_, i) => sandTile(i)),
+  ...Array.from({ length: 3 }, (_, i) => rippledTile(i)),
+  ...Array.from({ length: 3 }, () => gravelTile()),
+  ...Array.from({ length: 3 }, (_, i) => basaltTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => mossyTile(i)),
+  ...Array.from({ length: 3 }, (_, i) => coralStoneTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => brainCoralTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => seaGlassTile(i)),
+  ...Array.from({ length: 3 }, (_, i) => shellPlateTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => pearlBrickTile(i)),
+  ...Array.from({ length: 3 }, (_, i) => driftwoodTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => kelpTile(i)),
+  ...Array.from({ length: 2 }, () => spongeTile()),
+  ...Array.from({ length: 3 }, (_, i) => glowOreTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => lanternJellyTile(i)),
+  ...Array.from({ length: 2 }, (_, i) => clamTile(i)),
+  ...Array.from({ length: 3 }, (_, i) => coralBranchTile(i)),
+  chestTile(),
 ];
 
 /** Paint the atlas once. Returns the canvas; the renderer wraps it as a nearest-sampled texture. */
@@ -279,12 +541,25 @@ export function createBlockAtlas() {
   canvas.height = TILE_PX * ATLAS_ROWS;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  const random = createRandom(0x7ea51de);
-  for (let tile = 0; tile < PAINTERS.length; tile += 1) {
+  PAINTERS.forEach((painter, tile) => {
+    const random = createRandom(0x51de + tile * 7919);
     const x0 = (tile % ATLAS_COLS) * TILE_PX;
     const y0 = Math.floor(tile / ATLAS_COLS) * TILE_PX;
-    PAINTERS[tile](ctx, x0, y0, random);
-  }
-  // Empty atlas cells stay transparent; nothing samples them.
+    ctx.clearRect(x0, y0, TILE_PX, TILE_PX);
+    painter(ctx, x0, y0, random, tile);
+  });
   return canvas;
+}
+
+/** A single block's 32×32 icon for the hotbar, drawn from the atlas. */
+export function tileIcon(atlasCanvas, tile) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const sx = (tile % ATLAS_COLS) * TILE_PX;
+  const sy = Math.floor(tile / ATLAS_COLS) * TILE_PX;
+  ctx.drawImage(atlasCanvas, sx, sy, TILE_PX, TILE_PX, 0, 0, 32, 32);
+  return canvas.toDataURL();
 }

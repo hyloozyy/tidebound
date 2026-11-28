@@ -1,77 +1,76 @@
-// The three.js side of the game: a warm tropical sky, sun and fog, one face-culled mesh per chunk,
-// the block outline the player aims with, and a camera that follows the player's eyes.
+// The three.js side of the game: one camera and one scene, a sky of teal fog, the shared block atlas,
+// one mesh per chunk for the shell and two more for glass and the water walls of sealed rooms, the
+// cracks a deep current leaves, the sea's surface, the sun's shafts, and the glow/vignette final pass.
 
 import * as THREE from '../vendor/three.module.min.js';
+import { SEA_LEVEL } from './config.js';
 import { createBlockAtlas } from './block-textures.js';
+import { buildChunkGeometry } from './chunk-mesher.js';
+import {
+  createBlockMaterial,
+  createGodRays,
+  createSeaSurface,
+  createUnderwaterUniforms,
+  createWaterMaterial,
+} from './underwater-shaders.js';
+import { createPostFX } from './post-glow.js';
 
-const SKY_TOP = new THREE.Color('#3f9ec9');
-const SKY_HORIZON = new THREE.Color('#d9ecec');
-
-function createSky() {
-  const geometry = new THREE.SphereGeometry(480, 24, 16);
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      topColor: { value: SKY_TOP },
-      horizonColor: { value: SKY_HORIZON },
-      sunColor: { value: new THREE.Color('#fff3cd') },
-      sunDir: { value: new THREE.Vector3(0.55, 0.55, 0.35).normalize() },
-    },
-    vertexShader: `
-      varying vec3 vPosition;
-      void main() {
-        vPosition = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 horizonColor;
-      uniform vec3 sunColor;
-      uniform vec3 sunDir;
-      varying vec3 vPosition;
-      void main() {
-        vec3 dir = normalize(vPosition);
-        float h = clamp(dir.y * 1.6 + 0.1, 0.0, 1.0);
-        vec3 color = mix(horizonColor, topColor, pow(h, 0.8));
-        float sun = pow(max(dot(dir, sunDir), 0.0), 700.0);
-        color += sunColor * sun * 1.4;
-        float haze = pow(max(dot(dir, sunDir), 0.0), 8.0);
-        color += sunColor * haze * 0.1;
-        gl_FragColor = vec4(color, 1.0);
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
-  return mesh;
+function crackCanvas(stage) {
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(18, 12, 10, 0.9)';
+  ctx.lineWidth = 1.4;
+  const branches = 2 + stage * 2;
+  for (let i = 0; i < branches; i += 1) {
+    let x = 4 + ((i * 7) % 24);
+    let y = 2 + ((i * 11) % 6);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const steps = 4 + stage * 2;
+    for (let s = 0; s < steps; s += 1) {
+      x += ((i + s) % 3) - 1 + (s % 2 === 0 ? 1 : -1);
+      y += 2 + ((i * 3 + s) % 3);
+      ctx.lineTo(Math.max(1, Math.min(30, x)), Math.min(31, y));
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(90, 150, 140, 0.35)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(18, 12, 10, 0.9)';
+    ctx.lineWidth = 1.4;
+  }
+  return canvas;
 }
 
-/** Set up the scene, camera, lights and the shared block atlas. */
-export function createRenderer(canvas) {
+/** Set up the scene, the camera, the lights, the atlas and every chunk mesh of a world. */
+export function createRenderer(canvas, world, air, fx) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(SKY_HORIZON);
+  renderer.setClearColor(0x12626f);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(SKY_HORIZON, 110, 320);
-  const sky = createSky();
-  scene.add(sky);
+  scene.background = new THREE.Color('#12626f');
+  scene.fog = new THREE.FogExp2('#12626f', 0.022);
 
-  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 1000);
+  const camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.06, 700);
   camera.rotation.order = 'YXZ';
+  scene.add(camera);
 
-  scene.add(new THREE.HemisphereLight(0xcdeef7, 0x6a5a42, 1.55));
-  const sun = new THREE.DirectionalLight(0xfff1ce, 1.55);
-  sun.position.set(70, 110, 45);
+  const hemi = new THREE.HemisphereLight('#9fe0e4', '#0a2b33', 1.7);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#c8f2ff', 1.15);
+  sun.position.set(50, 120, 40);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x9fd3e8, 0.35);
-  fill.position.set(-60, 30, -50);
+  const fill = new THREE.DirectionalLight('#3f8fa0', 0.35);
+  fill.position.set(-60, 20, -40);
   scene.add(fill);
+
+  const uniforms = createUnderwaterUniforms();
 
   const atlasCanvas = createBlockAtlas();
   const atlas = new THREE.CanvasTexture(atlasCanvas);
@@ -82,54 +81,124 @@ export function createRenderer(canvas) {
   atlas.wrapS = THREE.ClampToEdgeWrapping;
   atlas.wrapT = THREE.ClampToEdgeWrapping;
 
-  const blockMaterial = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
+  const blockMaterial = createBlockMaterial(atlas, uniforms);
+  const glassMaterial = createBlockMaterial(atlas, uniforms, { transparent: true, opacity: 0.66, depthWrite: false, side: THREE.DoubleSide });
+  const waterMaterial = createWaterMaterial(uniforms, false);
+
+  const chunkMeshes = new Map();
+
+  function disposeChunk(entry) {
+    for (const mesh of [entry.solid, entry.glass, entry.water]) {
+      if (!mesh) continue;
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+    }
+  }
+
+  function rebuildChunk(cx, cz) {
+    const key = cx + cz * world.chunksX;
+    const old = chunkMeshes.get(key);
+    if (old) disposeChunk(old);
+    const built = buildChunkGeometry(world, air, cx, cz);
+    const entry = { solid: null, glass: null, water: null };
+    if (built.solid) {
+      entry.solid = new THREE.Mesh(built.solid, blockMaterial);
+      entry.solid.matrixAutoUpdate = false;
+      entry.solid.frustumCulled = true;
+      scene.add(entry.solid);
+    }
+    if (built.glass) {
+      entry.glass = new THREE.Mesh(built.glass, glassMaterial);
+      entry.glass.matrixAutoUpdate = false;
+      entry.glass.renderOrder = 1;
+      entry.glass.frustumCulled = true;
+      scene.add(entry.glass);
+    }
+    if (built.water) {
+      entry.water = new THREE.Mesh(built.water, waterMaterial);
+      entry.water.matrixAutoUpdate = false;
+      entry.water.renderOrder = 2;
+      entry.water.frustumCulled = true;
+      scene.add(entry.water);
+    }
+    chunkMeshes.set(key, entry);
+  }
+
+  function rebuildAll() {
+    for (const entry of chunkMeshes.values()) disposeChunk(entry);
+    chunkMeshes.clear();
+    for (let cz = 0; cz < world.chunksZ; cz += 1) {
+      for (let cx = 0; cx < world.chunksX; cx += 1) rebuildChunk(cx, cz);
+    }
+    world.dirty.clear();
+    world.dirtyWater.clear();
+  }
+
+  function updateDirtyChunks() {
+    for (const key of world.dirty) rebuildChunk(key % world.chunksX, Math.floor(key / world.chunksX));
+    world.dirty.clear();
+    // Water-only changes are rarer; the whole dirty set is already remeshed above.
+    world.dirtyWater.clear();
+  }
+
+  // ---- the sea's surface and the shafts of light ----
+  const seaSurface = createSeaSurface(uniforms, SEA_LEVEL, 640);
+  scene.add(seaSurface);
+
+  const rays = createGodRays(uniforms, [
+    { x: 80, z: 78, radius: 17, count: 12, offset: 0.2 },
+    { x: 40, z: 62, radius: 15, count: 7, offset: 1.4 },
+    { x: 120, z: 126, radius: 13, count: 6, offset: 2.2 },
+  ], SEA_LEVEL);
+  scene.add(rays.group);
+
+  // ---- the block outline and the cracks ----
   const highlight = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)),
-    new THREE.LineBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.9, depthTest: true }),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
+    new THREE.LineBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.85 }),
   );
   highlight.visible = false;
   scene.add(highlight);
 
-  const chunkMeshes = new Map();
-  let currentWorld = null;
-
-  function rebuildChunk(cx, cz) {
-    const key = cx + cz * currentWorld.chunksX;
-    const old = chunkMeshes.get(key);
-    if (old) {
-      scene.remove(old);
-      old.geometry.dispose();
-      chunkMeshes.delete(key);
-    }
-    const geometry = currentWorld.buildChunkGeometry(cx, cz);
-    if (!geometry) return;
-    const mesh = new THREE.Mesh(geometry, blockMaterial);
-    mesh.frustumCulled = true;
-    mesh.matrixAutoUpdate = false;
+  const crackMeshes = [];
+  for (let stage = 0; stage < 3; stage += 1) {
+    const texture = new THREE.CanvasTexture(crackCanvas(stage + 1));
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), material, 220);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
     scene.add(mesh);
-    chunkMeshes.set(key, mesh);
+    crackMeshes.push(mesh);
   }
+  const crackMatrix = new THREE.Matrix4();
 
-  function setWorld(world) {
-    for (const mesh of chunkMeshes.values()) {
-      scene.remove(mesh);
-      mesh.geometry.dispose();
+  function setCracks(list) {
+    const byStage = [[], [], []];
+    for (const crack of list) {
+      const stage = Math.max(0, Math.min(2, crack.stage - 1));
+      byStage[stage].push(crack);
     }
-    chunkMeshes.clear();
-    currentWorld = world;
-    world.dirty.clear();
-    for (let cz = 0; cz < world.chunksZ; cz += 1) {
-      for (let cx = 0; cx < world.chunksX; cx += 1) rebuildChunk(cx, cz);
-    }
-  }
-
-  /** Rebuild only the chunks a break or a place touched. */
-  function updateDirtyChunks() {
-    if (!currentWorld) return;
-    for (const key of currentWorld.dirty) {
-      rebuildChunk(key % currentWorld.chunksX, Math.floor(key / currentWorld.chunksX));
-    }
-    currentWorld.dirty.clear();
+    byStage.forEach((cracks, stage) => {
+      const mesh = crackMeshes[stage];
+      const count = Math.min(cracks.length, mesh.instanceMatrix.count);
+      for (let i = 0; i < count; i += 1) {
+        crackMatrix.makeTranslation(cracks[i].x + 0.5, cracks[i].y + 0.5, cracks[i].z + 0.5);
+        mesh.setMatrixAt(i, crackMatrix);
+      }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   }
 
   function setHighlight(block, normal) {
@@ -146,32 +215,56 @@ export function createRenderer(canvas) {
     );
   }
 
+  // ---- lamps ----
+  const lamps = (fx?.lamps ?? []).map((lamp) => {
+    const light = new THREE.PointLight(lamp.color, lamp.intensity, lamp.distance, 2);
+    light.position.set(lamp.x, lamp.y, lamp.z);
+    scene.add(light);
+    return light;
+  });
+
+  const post = createPostFX(renderer, scene, camera);
+
   function resize(width, height) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    const size = new THREE.Vector2();
+    renderer.getDrawingBufferSize(size);
+    post.setSize(size.x, size.y);
   }
 
-  let underwater = false;
-  function setUnderwater(under) {
-    if (under === underwater) return;
-    underwater = under;
-    sky.visible = !under;
-    if (under) {
-      scene.fog.color.setHex(0x1b5b68);
-      scene.fog.near = 8;
-      scene.fog.far = 80;
-      renderer.setClearColor(0x1b5b68);
-    } else {
-      scene.fog.color.copy(SKY_HORIZON);
-      scene.fog.near = 110;
-      scene.fog.far = 320;
-      renderer.setClearColor(SKY_HORIZON);
-    }
+  let airMix = 0;
+  let lowAir = 0;
+  let dip = 0;
+  const waterFog = new THREE.Color('#12626f');
+  const airFog = new THREE.Color('#2a2620');
+  const deepFog = new THREE.Color('#0a3f4a');
+
+  function updateAtmosphere(elapsed, dt, state) {
+    uniforms.uTime.value = elapsed;
+    const targetAir = state.headInAir ? 1 : 0;
+    airMix += (targetAir - airMix) * Math.min(1, dt * 3.2);
+    uniforms.uAirMix.value = airMix;
+    const headDepth = Math.max(0, SEA_LEVEL - state.eyeY);
+    dip = Math.min(1, headDepth / 18);
+    const density = 0.010 + dip * 0.012;
+    uniforms.uFogDensity.value = airMix > 0.5 ? 0.012 * (1 - airMix) + 0.004 * airMix : density;
+    const fogColor = airMix > 0 ? new THREE.Color().copy(waterFog).lerp(deepFog, dip).lerp(airFog, airMix) : new THREE.Color().copy(waterFog).lerp(deepFog, dip);
+    uniforms.uFogColor.value.copy(fogColor);
+    scene.fog.color.copy(fogColor);
+    scene.fog.density = airMix > 0.4 ? 0.022 * (1 - airMix) + 0.012 * airMix : 0.018 + dip * 0.014;
+    scene.background.copy(fogColor);
+    renderer.setClearColor(fogColor);
+    hemi.intensity = 2.1 * (1 - airMix * 0.5) + 0.35;
+    sun.intensity = 1.5 * (1 - airMix * 0.4);
+    post.material.uniforms.uAir.value = airMix;
+    lowAir = state.air < 0.32 && !state.headInAir ? 1 : Math.max(0, lowAir - dt * 0.8);
+    post.material.uniforms.uLowAir.value = lowAir;
   }
 
-  function render() {
-    renderer.render(scene, camera);
+  function render(elapsed) {
+    post.render(elapsed);
   }
 
   return {
@@ -179,11 +272,15 @@ export function createRenderer(canvas) {
     scene,
     camera,
     atlasCanvas,
-    setWorld,
+    uniforms,
+    blockMaterial,
+    rebuildAll,
     updateDirtyChunks,
+    setCracks,
     setHighlight,
     resize,
-    setUnderwater,
+    updateAtmosphere,
     render,
+    seaSurface,
   };
 }

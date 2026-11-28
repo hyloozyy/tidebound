@@ -1,14 +1,19 @@
-// Every sound is synthesized in the browser with WebAudio: a soft surf bed, a thud for broken
-// blocks, a wooden tap for placed ones, a shell chime for pearls, the long tide horn, and the two
-// notes that warn you the air is running out. No files, no network, no borrowed audio.
+// Every sound is synthesized in the browser with WebAudio: a muffled underwater bed of filtered noise,
+// distant whale-like calls, bubbles, per-material mining and placing, the sealed-room chime, the flood,
+// the deep current's rumble, a heartbeat when the air runs low, and a slow four-note title loop. No
+// files, no network, no borrowed audio.
 
 export function createAudio() {
   let ctx = null;
   let master = null;
-  let surfGain = null;
-  let surfFilter = null;
+  let waterBus = null;
+  let ambienceGain = null;
   let noiseBuffer = null;
   let muted = false;
+  let musicTimer = null;
+  let whaleTimer = null;
+  let musicStep = 0;
+  let underwater = false;
 
   function makeNoise() {
     const length = ctx.sampleRate * 2;
@@ -17,8 +22,8 @@ export function createAudio() {
     let last = 0;
     for (let i = 0; i < length; i += 1) {
       const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.5;
+      last = (last + 0.015 * white) / 1.015;
+      data[i] = last * 4.2;
     }
     return buffer;
   }
@@ -32,31 +37,51 @@ export function createAudio() {
     if (!AudioCtor) return;
     ctx = new AudioCtor();
     master = ctx.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = 0.85;
     master.connect(ctx.destination);
+    // A lowpass bus makes everything sound like it is heard through water.
+    waterBus = ctx.createBiquadFilter();
+    waterBus.type = 'lowpass';
+    waterBus.frequency.value = 1500;
+    waterBus.Q.value = 0.3;
+    waterBus.connect(master);
     noiseBuffer = makeNoise();
 
-    // The surf: filtered noise, breathing under a slow gain wave.
-    const surf = ctx.createBufferSource();
-    surf.buffer = noiseBuffer;
-    surf.loop = true;
-    surfFilter = ctx.createBiquadFilter();
-    surfFilter.type = 'bandpass';
-    surfFilter.frequency.value = 560;
-    surfFilter.Q.value = 0.55;
-    surfGain = ctx.createGain();
-    surfGain.gain.value = 0.055;
-    surf.connect(surfFilter).connect(surfGain).connect(master);
-    surf.start();
+    // The bed: deep rumble plus a hiss of moving water, breathing under a slow gain wave.
+    ambienceGain = ctx.createGain();
+    ambienceGain.gain.value = 0.05;
+    ambienceGain.connect(waterBus);
+    const rumble = ctx.createBufferSource();
+    rumble.buffer = noiseBuffer;
+    rumble.loop = true;
+    const rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.value = 180;
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0.7;
+    rumble.connect(rumbleFilter).connect(rumbleGain).connect(ambienceGain);
+    rumble.start();
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = noiseBuffer;
+    hiss.loop = true;
+    const hissFilter = ctx.createBiquadFilter();
+    hissFilter.type = 'bandpass';
+    hissFilter.frequency.value = 520;
+    hissFilter.Q.value = 0.4;
+    const hissGain = ctx.createGain();
+    hissGain.gain.value = 0.16;
+    hiss.connect(hissFilter).connect(hissGain).connect(ambienceGain);
+    hiss.start();
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.12;
+    lfo.frequency.value = 0.06;
     const lfoGain = ctx.createGain();
     lfoGain.gain.value = 0.02;
-    lfo.connect(lfoGain).connect(surfGain.gain);
+    lfo.connect(lfoGain).connect(ambienceGain.gain);
     lfo.start();
+    scheduleWhale();
   }
 
-  function tone(freq, duration, type = 'sine', volume = 0.2, endFreq = null, delay = 0) {
+  function tone(freq, duration, type = 'sine', volume = 0.2, endFreq = null, delay = 0, bus = waterBus) {
     if (!ctx || muted) return;
     const start = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -65,82 +90,151 @@ export function createAudio() {
     osc.frequency.setValueAtTime(freq, start);
     if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.04, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.05, duration * 0.2));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(bus ?? waterBus);
     osc.start(start);
-    osc.stop(start + duration + 0.03);
+    osc.stop(start + duration + 0.04);
   }
 
-  function noiseHit(duration, volume, frequency, type = 'lowpass') {
+  function noiseHit(duration, volume, frequency, type = 'lowpass', delay = 0, q = 0.8) {
     if (!ctx || muted) return;
-    const start = ctx.currentTime;
+    const start = ctx.currentTime + delay;
     const source = ctx.createBufferSource();
     source.buffer = noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = type;
     filter.frequency.value = frequency;
+    filter.Q.value = q;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(volume, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter).connect(gain).connect(master);
+    source.connect(filter).connect(gain).connect(waterBus);
     source.start(start);
-    source.stop(start + duration + 0.02);
+    source.stop(start + duration + 0.03);
   }
+
+  function bubble(count = 3, volume = 0.06) {
+    if (!ctx || muted) return;
+    for (let i = 0; i < count; i += 1) {
+      const f = 380 + Math.random() * 620;
+      tone(f, 0.08 + Math.random() * 0.08, 'sine', volume, f * 1.8, i * 0.045);
+    }
+  }
+
+  function scheduleWhale() {
+    if (!ctx) return;
+    const wait = 16000 + Math.random() * 22000;
+    whaleTimer = window.setTimeout(() => {
+      if (!muted) {
+        const base = 120 + Math.random() * 90;
+        tone(base, 3.6, 'sine', 0.055, base * 0.72, 0);
+        tone(base * 1.5, 3.2, 'triangle', 0.02, base * 1.1, 0.45);
+        tone(base * 0.5, 4.2, 'sine', 0.035, base * 0.42, 0.9);
+      }
+      scheduleWhale();
+    }, wait);
+  }
+
+  function startMusic() {
+    if (!ctx || musicTimer) return;
+    const notes = [196, 246.9, 293.7, 246.9, 174.6, 220, 261.6, 220];
+    const playStep = () => {
+      if (!muted) {
+        const freq = notes[musicStep % notes.length];
+        tone(freq, 2.8, 'sine', 0.035, null, 0, master);
+        tone(freq * 2, 2.2, 'triangle', 0.012, null, 0.12, master);
+        if (musicStep % 4 === 0) tone(freq / 2, 4.5, 'sine', 0.03, null, 0, master);
+      }
+      musicStep += 1;
+    };
+    playStep();
+    musicTimer = window.setInterval(playStep, 2600);
+  }
+
+  function stopMusic() {
+    if (musicTimer) window.clearInterval(musicTimer);
+    musicTimer = null;
+  }
+
+  const BREAK_FREQ = [700, 700, 750, 900, 1300, 1200, 900, 1600, 1400, 1100, 800, 600, 900, 500, 1500, 1200, 950, 1000, 800];
 
   return {
     ensure,
-    breakBlock() {
-      noiseHit(0.16, 0.32, 900);
-      tone(110, 0.1, 'triangle', 0.12, 70);
+    startMusic,
+    stopMusic,
+    breakBlock(id) {
+      const freq = BREAK_FREQ[id] ?? 900;
+      noiseHit(0.18, 0.26, freq, 'bandpass');
+      tone(95 + (id % 5) * 12, 0.12, 'triangle', 0.1, 60);
+      bubble(2, 0.04);
     },
-    placeBlock() {
-      noiseHit(0.07, 0.18, 1800);
-      tone(190, 0.09, 'triangle', 0.14, 140);
+    placeBlock(id) {
+      noiseHit(0.08, 0.16, 1200 + (id % 7) * 120, 'bandpass');
+      tone(180 + (id % 6) * 20, 0.1, 'triangle', 0.12, 130);
+      bubble(1, 0.03);
     },
     pearl() {
-      tone(880, 0.35, 'sine', 0.2);
-      tone(1320, 0.45, 'sine', 0.14, null, 0.08);
-      tone(1760, 0.5, 'sine', 0.08, null, 0.16);
+      [880, 1174, 1568, 2093].forEach((f, i) => tone(f, 0.55, 'sine', 0.08 - i * 0.012, null, i * 0.07));
+      bubble(4, 0.03);
     },
-    cache() {
-      noiseHit(0.2, 0.25, 500);
-      tone(320, 0.25, 'triangle', 0.18, 260);
-      tone(660, 0.3, 'sine', 0.1, 880, 0.1);
+    treasure() {
+      [392, 494, 587, 784, 988, 1174].forEach((f, i) => tone(f, 0.7, 'triangle', 0.09, null, i * 0.1));
+      noiseHit(0.4, 0.1, 400);
     },
-    tideHorn() {
-      tone(98, 2.6, 'sawtooth', 0.16, 74);
-      tone(147, 2.6, 'triangle', 0.12, 110, 0.08);
-      tone(196, 2.2, 'sine', 0.06, 147, 0.16);
-      noiseHit(2.2, 0.12, 300);
+    sealed() {
+      tone(392, 1.0, 'sine', 0.11);
+      tone(587, 1.1, 'sine', 0.08, null, 0.12);
+      tone(784, 1.4, 'sine', 0.06, null, 0.24);
+      bubble(6, 0.03);
+    },
+    flood() {
+      noiseHit(0.9, 0.3, 700, 'lowpass');
+      tone(150, 1.1, 'sawtooth', 0.07, 60);
+      bubble(8, 0.05);
+    },
+    current() {
+      noiseHit(2.6, 0.32, 240, 'lowpass');
+      tone(58, 2.8, 'sine', 0.16, 38);
+      tone(87, 2.4, 'triangle', 0.08, 54, 0.1);
+      bubble(10, 0.04);
     },
     warning() {
-      tone(520, 0.12, 'square', 0.07);
-      tone(390, 0.14, 'square', 0.06, null, 0.17);
+      tone(520, 0.12, 'square', 0.05);
+      tone(390, 0.14, 'square', 0.045, null, 0.17);
+    },
+    heartbeat() {
+      tone(62, 0.14, 'sine', 0.2, 48);
+      tone(58, 0.16, 'sine', 0.16, 44, 0.22);
     },
     splash() {
-      noiseHit(0.3, 0.2, 1400);
+      noiseHit(0.4, 0.2, 1500, 'bandpass');
+      bubble(5, 0.04);
+    },
+    eelBite() {
+      noiseHit(0.2, 0.3, 600, 'bandpass');
+      tone(180, 0.3, 'sawtooth', 0.1, 80);
     },
     lose() {
-      tone(220, 0.7, 'sine', 0.22, 90);
-      tone(165, 1.0, 'triangle', 0.16, 65, 0.12);
-      tone(110, 1.3, 'sine', 0.14, 45, 0.25);
-      noiseHit(0.9, 0.14, 380);
+      tone(196, 1.0, 'sine', 0.16, 80);
+      tone(146, 1.4, 'triangle', 0.12, 55, 0.18);
+      tone(98, 2.0, 'sine', 0.1, 36, 0.36);
+      noiseHit(1.4, 0.12, 300);
+      stopMusic();
     },
     win() {
-      const notes = [392, 494, 587, 784, 988];
-      notes.forEach((freq, index) => tone(freq, 0.6, 'sine', 0.15, null, index * 0.13));
-      tone(196, 1.8, 'triangle', 0.1);
+      [392, 494, 587, 784, 988, 1480].forEach((f, i) => tone(f, 1.0, 'sine', 0.1, null, i * 0.16, master));
+      tone(196, 3.0, 'triangle', 0.06, null, 0, master);
     },
-    setUnderwater(under) {
-      if (!ctx || !surfFilter) return;
-      const target = under ? 240 : 560;
-      surfFilter.frequency.setTargetAtTime(target, ctx.currentTime, 0.25);
-      surfGain.gain.setTargetAtTime(under ? 0.09 : 0.055, ctx.currentTime, 0.3);
+    setUnderwater(value) {
+      if (!ctx || value === underwater) return;
+      underwater = value;
+      waterBus.frequency.setTargetAtTime(value ? 900 : 2200, ctx.currentTime, 0.3);
+      ambienceGain.gain.setTargetAtTime(value ? 0.06 : 0.045, ctx.currentTime, 0.4);
     },
     setMuted(value) {
       muted = value;
-      if (master) master.gain.setTargetAtTime(value ? 0 : 0.9, ctx.currentTime, 0.05);
+      if (master) master.gain.setTargetAtTime(value ? 0 : 0.85, ctx.currentTime, 0.05);
     },
   };
 }

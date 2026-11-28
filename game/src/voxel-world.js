@@ -1,29 +1,16 @@
-// The block world itself: a flat array of block ids, chunk bookkeeping, and the face-culled mesh
-// builder. Only faces that touch open air are emitted, so a whole island is a few hundred thousand
-// triangles instead of millions of hidden cubes.
+// The sunken world as data: one flat block array, the chunk bookkeeping that decides what to remesh,
+// the collision/opacity questions the diver and the mesher ask, and helpers for finding the floor.
+// Water is not stored: the sea fills every non-solid cell below its surface unless air-pockets.js has
+// sealed it into a dry room.
 
-import * as THREE from '../vendor/three.module.min.js';
-import { AIR, BLOCKS, WORLD } from './config.js';
-import { tileUV } from './block-textures.js';
-
-/** The six face directions, each with its four corners wound outward and its baked brightness. */
-const FACES = [
-  { dir: [1, 0, 0], shade: 0.82, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
-  { dir: [-1, 0, 0], shade: 0.76, corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
-  { dir: [0, 1, 0], shade: 1.0, corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
-  { dir: [0, -1, 0], shade: 0.54, corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
-  { dir: [0, 0, 1], shade: 0.9, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
-  { dir: [0, 0, -1], shade: 0.7, corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
-];
-
-const UV_ORDER = [[0, 0], [1, 0], [1, 1], [0, 1]];
+import { AIR, BLOCKS } from './block-registry.js';
+import { WORLD } from './config.js';
 
 export class VoxelWorld {
   constructor(generated) {
     this.blocks = generated.blocks;
     this.heights = generated.heights;
     this.spawn = generated.spawn;
-    this.treasures = generated.treasures;
     this.sizeX = WORLD.sizeX;
     this.sizeZ = WORLD.sizeZ;
     this.maxY = WORLD.height;
@@ -31,8 +18,13 @@ export class VoxelWorld {
     this.chunksX = Math.ceil(this.sizeX / this.chunk);
     this.chunksZ = Math.ceil(this.sizeZ / this.chunk);
     this.dirty = new Set();
+    this.edits = new Set();
+    this.dirtyWater = new Set();
     for (let cz = 0; cz < this.chunksZ; cz += 1) {
-      for (let cx = 0; cx < this.chunksX; cx += 1) this.dirty.add(cx + cz * this.chunksX);
+      for (let cx = 0; cx < this.chunksX; cx += 1) {
+        this.dirty.add(cx + cz * this.chunksX);
+        this.dirtyWater.add(cx + cz * this.chunksX);
+      }
     }
   }
 
@@ -49,96 +41,79 @@ export class VoxelWorld {
     return this.blocks[this.index(x, y, z)];
   }
 
+  /** Does the diver's body stop here? (Kelp and coral branches are passable.) */
   isSolid(x, y, z) {
     if (!this.inBounds(x, y, z)) return false;
     return BLOCKS[this.blocks[this.index(x, y, z)]].solid === true;
   }
 
-  /** Set one block, and mark its chunk (and any chunk across a seam) for a mesh rebuild. */
-  set(x, y, z, id) {
+  /** Does this block hide the face of the block behind it? */
+  isOpaque(x, y, z) {
+    if (!this.inBounds(x, y, z)) return false;
+    return BLOCKS[this.blocks[this.index(x, y, z)]].opaque === true;
+  }
+
+  isTargetable(x, y, z) {
+    if (!this.inBounds(x, y, z)) return false;
+    return this.blocks[this.index(x, y, z)] !== AIR;
+  }
+
+  blockAt(x, y, z) {
+    if (!this.inBounds(x, y, z)) return BLOCKS[0];
+    return BLOCKS[this.blocks[this.index(x, y, z)]];
+  }
+
+  /** Set one block, mark its chunk and any chunk across a seam, and remember a player edit. */
+  set(x, y, z, id, edited = false) {
     if (!this.inBounds(x, y, z)) return AIR;
     const at = this.index(x, y, z);
     const before = this.blocks[at];
     if (before === id) return before;
     this.blocks[at] = id;
-    this.markDirtyAround(x, z);
+    this.markDirtyAround(x, y, z);
+    if (edited) this.edits.add(at);
     return before;
   }
 
-  markDirtyAround(x, z) {
+  markDirtyAround(x, y, z) {
     const cx = Math.floor(x / this.chunk);
     const cz = Math.floor(z / this.chunk);
-    this.dirty.add(cx + cz * this.chunksX);
+    const key = cx + cz * this.chunksX;
+    this.dirty.add(key);
+    this.dirtyWater.add(key);
     const lx = x % this.chunk;
     const lz = z % this.chunk;
-    if (lx === 0 && cx > 0) this.dirty.add(cx - 1 + cz * this.chunksX);
-    if (lx === this.chunk - 1 && cx < this.chunksX - 1) this.dirty.add(cx + 1 + cz * this.chunksX);
-    if (lz === 0 && cz > 0) this.dirty.add(cx + (cz - 1) * this.chunksX);
-    if (lz === this.chunk - 1 && cz < this.chunksZ - 1) this.dirty.add(cx + (cz + 1) * this.chunksX);
+    if (lx === 0 && cx > 0) this._touch(cx - 1, cz);
+    if (lx === this.chunk - 1 && cx < this.chunksX - 1) this._touch(cx + 1, cz);
+    if (lz === 0 && cz > 0) this._touch(cx, cz - 1);
+    if (lz === this.chunk - 1 && cz < this.chunksZ - 1) this._touch(cx, cz + 1);
+    // The sea boundary reaches into a neighbour chunk vertically too.
+    if (y % this.chunk === 0 || y % this.chunk === this.chunk - 1) this._touch(cx, cz);
   }
 
-  /** Build one chunk's opaque mesh. Returns null when the chunk is empty. */
-  buildChunkGeometry(cx, cz) {
-    const positions = [];
-    const normals = [];
-    const uvs = [];
-    const colors = [];
-    const indices = [];
-    const { chunk } = this;
-    const x0 = cx * chunk;
-    const z0 = cz * chunk;
-    const x1 = Math.min(x0 + chunk, this.sizeX);
-    const z1 = Math.min(z0 + chunk, this.sizeZ);
-    const light = new THREE.Color();
-    let vertex = 0;
-
-    for (let x = x0; x < x1; x += 1) {
-      for (let z = z0; z < z1; z += 1) {
-        for (let y = 0; y < this.maxY; y += 1) {
-          const id = this.blocks[this.index(x, y, z)];
-          if (id === AIR) continue;
-          const block = BLOCKS[id];
-          const [u0, v0, u1, v1] = tileUV(block.tile);
-          for (const face of FACES) {
-            const [dx, dy, dz] = face.dir;
-            const nx = x + dx;
-            const ny = y + dy;
-            const nz = z + dz;
-            // A face shows only against air (water is drawn separately and is not a block here).
-            if (this.isSolid(nx, ny, nz)) continue;
-            const glow = block.glow ?? 0;
-            const shade = face.shade + glow * 0.9;
-            light.setRGB(shade, shade, shade);
-            for (let c = 0; c < 4; c += 1) {
-              const corner = face.corners[c];
-              positions.push(x + corner[0], y + corner[1], z + corner[2]);
-              normals.push(dx, dy, dz);
-              const [ou, ov] = UV_ORDER[c];
-              uvs.push(ou === 0 ? u0 : u1, ov === 0 ? v0 : v1);
-              colors.push(light.r, light.g, light.b);
-            }
-            indices.push(vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3);
-            vertex += 4;
-          }
-        }
-      }
-    }
-    if (vertex === 0) return null;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setIndex(vertex > 65535 ? new THREE.Uint32BufferAttribute(indices, 1) : new THREE.Uint16BufferAttribute(indices, 1));
-    geometry.computeBoundingSphere();
-    return geometry;
+  _touch(cx, cz) {
+    const key = cx + cz * this.chunksX;
+    this.dirty.add(key);
+    this.dirtyWater.add(key);
   }
 
-  /** The topmost solid block at a column, for spawns and eye-level checks. */
+  /** The topmost solid block in a column, or 0. */
   surfaceY(x, z) {
     for (let y = this.maxY - 1; y >= 0; y -= 1) {
       if (this.isSolid(x, y, z)) return y;
     }
     return 0;
   }
+
+  /** The first open cell above the floor at a column: where a diver or a coral can stand. */
+  openY(x, z) {
+    return this.surfaceY(x, z) + 1;
+  }
+}
+
+/** A small deterministic hash of a cell, for picking a texture variant and a tint. */
+export function cellHash(x, y, z) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }

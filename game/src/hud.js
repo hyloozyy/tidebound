@@ -1,49 +1,77 @@
-// The in-game HUD: the tide clock and sea level, score and pearls, the air meter that only appears
-// when your head goes under, and the block hotbar with the little painted swatches from the atlas.
+// The in-game HUD: depth and the current clock, score, pearls and sealed air cells, a compass ribbon,
+// the breath meter made of bubbles, the hotbar with painted block icons and counts, and the popups that
+// tell you when a room seals or a wall gives way.
 
-import { BLOCKS, HOTBAR } from './config.js';
-import { ATLAS_COLS, TILE_PX } from './block-textures.js';
+import { BLOCKS, HOTBAR } from './block-registry.js';
+import { tileIcon } from './block-textures.js';
 
-function swatchDataURL(atlasCanvas, tile) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 40;
-  canvas.height = 40;
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  const sx = (tile % ATLAS_COLS) * TILE_PX;
-  const sy = Math.floor(tile / ATLAS_COLS) * TILE_PX;
-  ctx.drawImage(atlasCanvas, sx, sy, TILE_PX, TILE_PX, 0, 0, 40, 40);
-  return canvas.toDataURL();
-}
+const BUBBLES = 12;
+const COMPASS_PX_PER_DEG = 2.6;
 
 function clock(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function compassName(heading) {
+  const names = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  return names[Math.round(heading / 22.5) % 16];
+}
+
 export function createHud(atlasCanvas) {
   const root = document.getElementById('hud');
   const crosshair = document.getElementById('crosshair');
-  const tideCount = document.getElementById('tide-count');
-  const tideClock = document.getElementById('tide-clock');
-  const seaLevel = document.getElementById('sea-level');
-  const score = document.getElementById('score');
-  const pearls = document.getElementById('pearls');
+  const depthEl = document.getElementById('depth');
+  const currentClock = document.getElementById('current-clock');
+  const currentsEl = document.getElementById('currents');
+  const scoreEl = document.getElementById('score');
+  const pearlsEl = document.getElementById('pearls');
+  const sealedEl = document.getElementById('sealed');
   const airWrap = document.getElementById('air-wrap');
-  const airFill = document.getElementById('air-fill');
+  const airBubbles = document.getElementById('air-bubbles');
+  const airNote = document.getElementById('air-note');
   const hotbarEl = document.getElementById('hotbar');
   const banner = document.getElementById('banner');
   const bannerKicker = banner.querySelector('.kicker');
   const bannerLine = banner.querySelector('.line');
   const underwater = document.getElementById('underwater');
   const lowAir = document.getElementById('lowair');
+  const ribbon = document.getElementById('compass-ribbon');
+  const compassRead = document.getElementById('compass-read');
+  const ventNote = document.getElementById('vent-note');
 
-  const swatches = HOTBAR.map((id) => swatchDataURL(atlasCanvas, BLOCKS[id].tile));
+  // ---- compass ribbon ----
+  for (let deg = -360; deg <= 720; deg += 15) {
+    const mark = document.createElement('div');
+    mark.className = `mark${deg % 90 === 0 ? ' major' : ''}`;
+    mark.style.left = `${deg * COMPASS_PX_PER_DEG}px`;
+    ribbon.appendChild(mark);
+    if (deg % 45 === 0) {
+      const letter = document.createElement('div');
+      const index = ((deg % 360) + 360) % 360;
+      const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+      letter.className = `letter${index % 90 === 0 ? ' cardinal' : ''}`;
+      letter.textContent = names[index] ?? '';
+      letter.style.left = `${deg * COMPASS_PX_PER_DEG}px`;
+      ribbon.appendChild(letter);
+    }
+  }
+
+  // ---- bubbles ----
+  const bubbles = [];
+  for (let i = 0; i < BUBBLES; i += 1) {
+    const bubble = document.createElement('div');
+    bubble.className = 'air-bubble';
+    airBubbles.appendChild(bubble);
+    bubbles.push(bubble);
+  }
+
+  // ---- hotbar ----
   const slots = HOTBAR.map((id, index) => {
     const slot = document.createElement('div');
     slot.className = 'slot';
     const img = document.createElement('img');
-    img.src = swatches[index];
+    img.src = tileIcon(atlasCanvas, BLOCKS[id].tile);
     img.alt = BLOCKS[id].name;
     const key = document.createElement('div');
     key.className = 'key';
@@ -55,8 +83,8 @@ export function createHud(atlasCanvas) {
     return { slot, count, id };
   });
 
-  let last = {};
-  let bannerTimer = 0;
+  const last = {};
+  let airShown = -1;
 
   function show() {
     root.classList.remove('hidden');
@@ -69,48 +97,70 @@ export function createHud(atlasCanvas) {
   }
 
   function update(state) {
-    if (state.tides !== last.tides) {
-      tideCount.textContent = String(state.tides);
-      last.tides = state.tides;
+    const depth = Math.round(state.depth);
+    if (depth !== last.depth) {
+      depthEl.textContent = String(depth);
+      last.depth = depth;
     }
-    const nextClock = `NEXT TIDE IN ${clock(state.tideRemaining)}`;
+    const nextClock = `NEXT CURRENT IN ${clock(state.currentRemaining)}`;
     if (nextClock !== last.clock) {
-      tideClock.textContent = nextClock;
-      tideClock.classList.toggle('soon', state.tideRemaining <= 10);
+      currentClock.textContent = nextClock;
+      currentClock.classList.toggle('soon', state.currentRemaining <= 10);
       last.clock = nextClock;
     }
-    if (state.seaLevel !== last.seaLevel) {
-      seaLevel.textContent = `SEA LEVEL ${state.seaLevel}`;
-      last.seaLevel = state.seaLevel;
+    if (state.currents !== last.currents) {
+      currentsEl.textContent = String(state.currents);
+      last.currents = state.currents;
     }
     if (state.score !== last.score) {
-      score.textContent = String(state.score).padStart(4, '0');
+      scoreEl.textContent = String(state.score).padStart(4, '0');
       last.score = state.score;
     }
-    const pearlLine = `PEARLS ${state.pearls} · CACHES ${state.caches}`;
-    if (pearlLine !== last.pearls) {
-      pearls.textContent = pearlLine;
-      last.pearls = pearlLine;
+    if (state.pearls !== last.pearls) {
+      pearlsEl.textContent = String(state.pearls);
+      last.pearls = state.pearls;
     }
-    const airPercent = Math.round(state.air * 100);
-    if (airPercent !== last.air) {
-      airFill.style.width = `${airPercent}%`;
-      airFill.classList.toggle('low', airPercent < 35);
-      last.air = airPercent;
+    if (state.sealedCells !== last.sealed) {
+      sealedEl.textContent = String(state.sealedCells);
+      last.sealed = state.sealedCells;
     }
+
+    const filled = Math.ceil(state.air * BUBBLES);
+    if (filled !== airShown) {
+      airShown = filled;
+      bubbles.forEach((bubble, i) => {
+        bubble.classList.toggle('gone', i >= filled);
+        bubble.classList.toggle('low', i < filled && state.air < 0.34);
+      });
+    }
+    if (state.headInAir) airNote.textContent = 'AIR POCKET · BREATHING';
+    else if (state.nearVent > 0.25) airNote.textContent = 'VENT · BREATH REFILLING';
+    else airNote.textContent = 'SWIMMING · BREATH DRAINING';
     const wantAir = state.headInWater || state.air < 0.999;
     if (wantAir !== last.wantAir) {
       airWrap.classList.toggle('show', wantAir);
       last.wantAir = wantAir;
     }
-    if (state.headInWater !== last.headInWater) {
+    if (state.headInWater !== last.head) {
       underwater.classList.toggle('show', state.headInWater);
-      last.headInWater = state.headInWater;
+      last.head = state.headInWater;
     }
     const wantLow = state.air < 0.3 && state.headInWater;
-    if (wantLow !== last.wantLow) {
+    if (wantLow !== last.low) {
       lowAir.classList.toggle('show', wantLow);
-      last.wantLow = wantLow;
+      last.low = wantLow;
+    }
+    const compassBand = compassName(state.compass);
+    const read = `${compassBand} ${String(Math.round(state.compass) % 360).padStart(3, '0')}°`;
+    if (read !== last.read) {
+      compassRead.textContent = read;
+      ribbon.style.transform = `translateX(${-state.compass * COMPASS_PX_PER_DEG}px)`;
+      last.read = read;
+    }
+    const wantVent = state.nearVent > 0.25;
+    if (wantVent !== last.vent) {
+      ventNote.classList.toggle('show', wantVent);
+      last.vent = wantVent;
     }
     if (state.selected !== last.selected) {
       slots.forEach((entry, index) => entry.slot.classList.toggle('sel', index === state.selected));
@@ -127,6 +177,9 @@ export function createHud(atlasCanvas) {
       if (state.message) {
         bannerKicker.textContent = state.message.kicker;
         bannerLine.textContent = state.message.text;
+        banner.classList.remove('bad', 'good');
+        if (state.message.tone === 'bad') banner.classList.add('bad');
+        if (state.message.tone === 'good') banner.classList.add('good');
         banner.classList.add('show');
       } else {
         banner.classList.remove('show');

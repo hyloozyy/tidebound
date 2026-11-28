@@ -1,240 +1,201 @@
-// One seeded tropical island: a warm sand ring around a coral-stone and basalt spine, caves bored
-// through it, a reef shelf in the shallows, and pearls and driftwood caches hidden where the sea will
-// soon reach. Every value here is generated from the seed, so ?seed=N gives the same island every visit.
+// The seeded sea floor. One 160×160×64 tank of water with a generated floor under it: sand flats,
+// the reef the shell house stands on, a kelp forest, a seagrass meadow, a basalt ridge with arches, a
+// dark trench of glow-ore and vents, and a wreck shelf. Corals, kelp stalks, clams, sea fans and air
+// vents are placed per region, then the two hand-built structures go in.
 
 import {
   AIR,
   BASALT,
-  CACHE,
+  BRAIN_CORAL,
+  CLAM,
+  CORAL_BRANCH,
   CORAL_STONE,
-  DRIFTWOOD,
-  KELP_CLAY,
-  PEARL,
+  GRAVEL,
+  GLOW_ORE,
+  KELP,
+  MOSSY_BASALT,
+  RIPPLED_SAND,
   SAND,
-  SEA_START,
-  THATCH,
-  WORLD,
-} from './config.js';
-import { createRandom, fbm2, noise2, noise3 } from './random.js';
+  SPONGE,
+} from './block-registry.js';
+import { HOUSE, SEA_LEVEL, WORLD } from './config.js';
+import { BIOME, biomeAt, floorHeight, surfaceBlock } from './biomes.js';
+import { buildShellHouse } from './structures-shell-house.js';
+import { buildWreck } from './structures-wreck.js';
+import { createRandom, fbm2, noise2, pick } from './random.js';
 
-/** The island's silhouette before caves: sea floor, beach ring, then a noisy spine. */
-function islandHeight(x, z, seed) {
-  const cx = WORLD.sizeX / 2;
-  const cz = WORLD.sizeZ / 2;
-  const nx = (x - cx) / (WORLD.sizeX * 0.46);
-  const nz = (z - cz) / (WORLD.sizeZ * 0.46);
-  const angle = Math.atan2(nz, nx);
-  // A lobed coastline: the radius breathes with the angle so the island is not a dot.
-  const lobes = 1 + 0.13 * noise2(Math.cos(angle) * 1.4 + 4, Math.sin(angle) * 1.4 + 4, seed + 31);
-  const d = Math.hypot(nx, nz) / lobes;
-  const island = Math.max(0, 1 - Math.pow(d, 2.4));
-  const broad = fbm2(x * 0.025, z * 0.025, seed, 4);
-  const detail = fbm2(x * 0.09, z * 0.09, seed + 7, 2);
-  let h = 12.5 + island * (21 + broad * 6.5) + detail * 2.2 * island;
-  const ridge = Math.max(0, fbm2(x * 0.055 - 11, z * 0.055 + 6, seed + 17, 3));
-  h += island * ridge * 5.5;
-  if (island <= 0.001) h = 12 + broad * 1.6;
-  // A cliff shelf on the north-east shoulder, where the basalt shows through.
-  const cliff = Math.max(0, fbm2(x * 0.06 + 9, z * 0.06 - 3, seed + 55, 2));
-  if (island > 0.15 && cliff > 0.35) h += (cliff - 0.35) * 9 * island;
-  return Math.max(5, Math.min(WORLD.height - 12, Math.floor(h)));
-}
-
-/** Which block caps a column: warm sand low, coral stone high and on cliffs, basalt in patches. */
-function surfaceBlock(x, z, height, seed) {
-  const slope =
-    Math.abs(islandHeight(x + 1, z, seed) - islandHeight(x - 1, z, seed)) +
-    Math.abs(islandHeight(x, z + 1, seed) - islandHeight(x, z - 1, seed));
-  const patch = fbm2(x * 0.14, z * 0.14, seed + 93, 2);
-  if (height < SEA_START - 2) {
-    // The reef shelf: coral and kelp-clay pockets under the water.
-    if (patch > 0.22) return CORAL_STONE;
-    if (patch < -0.3) return KELP_CLAY;
-    return SAND;
-  }
-  if (slope >= 4 || height >= SEA_START + 7) {
-    // The high spine is coral stone and dark basalt; the beaches stay warm sand.
-    return patch > 0.05 ? BASALT : CORAL_STONE;
-  }
-  if (patch > 0.48 && height > SEA_START + 3) return CORAL_STONE;
-  return SAND;
-}
-
-/** Whether a cave should be hollowed out at this cell. Caves stay under the crust and off the rim. */
-function isCave(x, y, z, surface, seed) {
-  if (y < 5 || y > surface - 3) return false;
-  const tunnel = noise3(x * 0.075, y * 0.11, z * 0.075, seed + 401);
-  const chamber = noise3(x * 0.045, y * 0.07, z * 0.045, seed + 907);
-  return tunnel > 0.62 || chamber > 0.72;
-}
-
-/** Allocate a flat world array and fill it: sea floor, island, caves, reef, and treasure. */
 export function generateWorld(seed) {
   const { sizeX, sizeZ, height: maxY } = WORLD;
   const blocks = new Uint8Array(sizeX * maxY * sizeZ);
   const heights = new Int16Array(sizeX * sizeZ);
-  const random = createRandom(seed ^ 0x9e3779b9);
+  const biomeMap = new Uint8Array(sizeX * sizeZ);
+  const random = createRandom(seed ^ 0x5ea51de);
   const index = (x, y, z) => x + z * sizeX + y * sizeX * sizeZ;
   const set = (x, y, z, id) => {
     if (x < 0 || y < 0 || z < 0 || x >= sizeX || y >= maxY || z >= sizeZ) return;
     blocks[index(x, y, z)] = id;
   };
+  const get = (x, y, z) => {
+    if (x < 0 || y < 0 || z < 0 || x >= sizeX || y >= maxY || z >= sizeZ) return AIR;
+    return blocks[index(x, y, z)];
+  };
 
+  // ---- the floor ----
   for (let z = 0; z < sizeZ; z += 1) {
     for (let x = 0; x < sizeX; x += 1) {
-      const h = islandHeight(x, z, seed);
+      const biome = biomeAt(x, z, seed);
+      const h = floorHeight(x, z, biome, seed);
       heights[x + z * sizeX] = h;
+      biomeMap[x + z * sizeX] = biome;
       for (let y = 0; y <= h; y += 1) {
         let id;
-        if (y === 0) id = BASALT;
-        else if (y === h) id = surfaceBlock(x, z, h, seed);
-        else if (y > h - 3) id = h < SEA_START - 2 ? (y > h - 5 ? CORAL_STONE : SAND) : SAND;
-        else if (y < h * 0.45) id = BASALT;
-        else id = CORAL_STONE;
-        if (y > 4 && isCave(x, y, z, h, seed)) id = AIR;
+        if (y === h) id = surfaceBlock(x, z, biome, h, seed);
+        else if (y > h - 4) id = biome === BIOME.TRENCH || biome === BIOME.RIDGE ? GRAVEL : SAND;
+        else if (y < 4) id = BASALT;
+        else if ((y + x + z) % 17 === 0) id = BASALT;
+        else id = y > h - 12 ? CORAL_STONE : BASALT;
         set(x, y, z, id);
       }
-      // Coral spires and kelp on the reef shelf.
-      if (h < SEA_START - 3 && h > 7) {
-        const spire = fbm2(x * 0.17, z * 0.17, seed + 221, 2);
-        if (spire > 0.5) {
-          const tall = 2 + Math.floor(random() * 4);
-          for (let y = h + 1; y <= Math.min(SEA_START - 1, h + tall); y += 1) {
-            set(x, y, z, y === h + tall ? CORAL_STONE : KELP_CLAY);
-          }
+      // A few shallow shelves and ledges where the reef climbs (never inside the house's pad).
+      const nearHouse = Math.hypot(x - HOUSE.x, (z - HOUSE.z) * 1.1) < 27;
+      if (biome === BIOME.REEF && h < SEA_LEVEL - 8 && !nearHouse) {
+        const spire = fbm2(x * 0.19 + 3, z * 0.19 - 7, seed + 601, 2);
+        if (spire > 0.46) {
+          const tall = 1 + Math.floor((spire - 0.46) * 18);
+          for (let y = h + 1; y <= Math.min(SEA_LEVEL - 4, h + tall); y += 1) set(x, y, z, y === h + tall ? BRAIN_CORAL : CORAL_STONE);
+        }
+      }
+      // Ridge arches and fins.
+      if (biome === BIOME.RIDGE && h > SEA_LEVEL - 16) {
+        const fin = fbm2(x * 0.28 - 2, z * 0.28 + 5, seed + 733, 2);
+        if (fin > 0.55) {
+          const tall = 2 + Math.floor((fin - 0.55) * 22);
+          for (let y = h + 1; y <= Math.min(SEA_LEVEL - 2, h + tall); y += 1) set(x, y, z, (y + x) % 5 === 0 ? MOSSY_BASALT : BASALT);
         }
       }
     }
   }
 
-  plantPalms(blocks, heights, index, random, set);
-  const treasures = scatterTreasures(blocks, heights, index, random, set, seed);
-  const spawn = findSpawn(blocks, heights, index);
-  return { blocks, heights, spawn, treasures };
-}
+  const plants = [];
+  const vents = [];
+  const clams = [];
+  const coralSites = [];
+  const plant = (type, x, y, z, color, scale = 1) => {
+    plants.push({ type, x: x + 0.5, y, z: z + 0.5, color, scale, phase: random() * Math.PI * 2 });
+  };
 
-/**
- * Palms for the beach: a leaning driftwood trunk and a crown of palm thatch. They give the island its
- * silhouette (and the player a source of planks and thatch), and they are placed only above the tide line.
- */
-function plantPalms(blocks, heights, index, random, set) {
-  const { sizeX, sizeZ, height: maxY } = WORLD;
-  const solidAt = (x, y, z) => blocks[index(x, y, z)] !== AIR;
-  let planted = 0;
-  for (let tries = 0; tries < 2500 && planted < 42; tries += 1) {
-    const x = 4 + Math.floor(random() * (sizeX - 8));
-    const z = 4 + Math.floor(random() * (sizeZ - 8));
-    const h = heights[x + z * sizeX];
-    if (h < SEA_START + 1 || h > SEA_START + 6) continue;
-    if (blocks[index(x, h, z)] !== SAND) continue;
-    if (solidAt(x, h + 1, z) || solidAt(x, h + 2, z)) continue;
-    if (Math.abs(x - sizeX / 2) < 6 && Math.abs(z - sizeZ / 2) < 6) continue;
-    const tall = 4 + Math.floor(random() * 4);
-    if (h + tall + 3 >= maxY) continue;
-    const leanX = random() < 0.5 ? 1 : -1;
-    const leanZ = random() < 0.5 ? 1 : -1;
-    for (let step = 1; step <= tall; step += 1) {
-      const bend = step > tall - 3 ? (step - (tall - 3)) : 0;
-      const tx = x + (random() < 0.4 ? 0 : leanX * Math.min(1, bend));
-      const tz = z + (random() < 0.4 ? 0 : leanZ * Math.min(1, bend));
-      set(tx, h + step, tz, DRIFTWOOD);
-    }
-    const crownY = h + tall + 1;
-    const cx = x + (random() < 0.5 ? leanX : 0);
-    const cz = z + (random() < 0.5 ? leanZ : 0);
-    set(cx, crownY, cz, THATCH);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      set(cx + dx, crownY, cz + dz, THATCH);
-      set(cx + dx * 2, crownY - 1, cz + dz * 2, THATCH);
-    }
-    for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      if (random() < 0.55) set(cx + dx, crownY, cz + dz, THATCH);
-    }
-    planted += 1;
-  }
-}
-
-/** Walk the island for pearls and caches: pearls in cave walls and on the reef, caches in soft sand. */
-function scatterTreasures(blocks, heights, index, random, set, seed) {
-  const pearls = [];
-  const caches = [];
-  const { sizeX, sizeZ, height: maxY } = WORLD;
-  const solidAt = (x, y, z) =>
-    x >= 0 && y >= 0 && z >= 0 && x < sizeX && y < maxY && z < sizeZ && blocks[index(x, y, z)] !== AIR;
-
-  // Pearls: embed one in a cave wall next to an open pocket, or on the reef floor.
-  for (let tries = 0; tries < 4000 && pearls.length < 14; tries += 1) {
-    const x = 4 + Math.floor(random() * (sizeX - 8));
-    const z = 4 + Math.floor(random() * (sizeZ - 8));
-    const surface = heights[x + z * sizeX];
-    const deep = surface < SEA_START - 3;
-    const y = deep ? surface : 6 + Math.floor(random() * Math.max(1, surface - 9));
-    if (deep) {
-      if (!solidAt(x, y, z)) continue;
-      if (solidAt(x + 1, y, z) && solidAt(x - 1, y, z)) continue;
-      set(x, y, z, PEARL);
-      pearls.push({ x, y, z });
-      continue;
-    }
-    if (solidAt(x, y, z)) continue;
-    const dirs = [
-      [1, 0, 0],
-      [-1, 0, 0],
-      [0, 0, 1],
-      [0, 0, -1],
-      [0, 1, 0],
-    ];
-    const dir = dirs[Math.floor(random() * dirs.length)];
-    const wx = x + dir[0];
-    const wy = y + dir[1];
-    const wz = z + dir[2];
-    if (!solidAt(wx, wy, wz)) continue;
-    set(wx, wy, wz, PEARL);
-    pearls.push({ x: wx, y: wy, z: wz });
-  }
-
-  // Driftwood caches: buried one or two blocks under the beach, and in a few cave floors.
-  for (let tries = 0; tries < 3000 && caches.length < 8; tries += 1) {
-    const x = 6 + Math.floor(random() * (sizeX - 12));
-    const z = 6 + Math.floor(random() * (sizeZ - 12));
-    const surface = heights[x + z * sizeX];
-    let y;
-    if (surface >= SEA_START && surface <= SEA_START + 4 && random() < 0.6) {
-      y = surface - 1 - Math.floor(random() * 2);
-    } else if (surface > SEA_START + 4) {
-      y = 6 + Math.floor(random() * Math.max(1, surface - 9));
-    } else continue;
-    if (!solidAt(x, y, z) || !solidAt(x, y + 1, z)) continue;
-    set(x, y, z, CACHE);
-    caches.push({ x, y, z });
-  }
-  return { pearls, caches };
-}
-
-/** The highest dry land near the middle, where the castaway wakes up. */
-function findSpawn(blocks, heights, index) {
-  const { sizeX, sizeZ, height: maxY } = WORLD;
-  const cx = Math.floor(sizeX / 2);
-  const cz = Math.floor(sizeZ / 2);
-  for (let ring = 0; ring < 24; ring += 1) {
-    for (let dz = -ring; dz <= ring; dz += 1) {
-      for (let dx = -ring; dx <= ring; dx += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
-        const x = cx + dx;
-        const z = cz + dz;
-        if (x < 2 || z < 2 || x >= sizeX - 2 || z >= sizeZ - 2) continue;
-        const h = heights[x + z * sizeX];
-        if (h < SEA_START + 1) continue;
-        for (let y = maxY - 2; y > h - 2; y -= 1) {
-          if (blocks[index(x, y, z)] !== AIR) {
-            if (blocks[index(x, y + 1, z)] === AIR && blocks[index(x, y + 2, z)] === AIR) {
-              return { x: x + 0.5, y: y + 1.02, z: z + 0.5 };
-            }
-            break;
-          }
+  // ---- region life ----
+  for (let z = 3; z < sizeZ - 3; z += 1) {
+    for (let x = 3; x < sizeX - 3; x += 1) {
+      const biome = biomeMap[x + z * sizeX];
+      const h = heights[x + z * sizeX];
+      const above = h + 1;
+      const dHouse = Math.hypot(x - HOUSE.x, (z - HOUSE.z) * 1.1);
+      const r = random();
+      if (dHouse < 27) continue;
+      if (biome === BIOME.KELP_FOREST) {
+        if (r < 0.055 && get(x, above, z) === AIR) {
+          const tall = 7 + Math.floor(random() * 17);
+          for (let y = above; y < Math.min(SEA_LEVEL - 1, above + tall); y += 1) set(x, y, z, KELP);
+          coralSites.push({ x, y: above, z, biome });
+          if (r < 0.02) plant('kelpfrond', x + 1, above, z, '#6a9a4d', 0.6 + random() * 1.6);
         }
+        if (r > 0.9) plant('kelpfrond', x, above, z, pick(random, ['#5f8f45', '#7aa451', '#4b7a3c']), 1 + random() * 1.6);
+      } else if (biome === BIOME.SEAGRASS) {
+        if (r < 0.34) plant('seagrass', x, above, z, pick(random, ['#5f8f5a', '#6e9b62', '#4e7c4c']), 0.7 + random() * 1.5);
+        if (r > 0.975) plant('starfish', x, above, z, pick(random, ['#e08a6d', '#c96b8a', '#d9a04f']), 1);
+      } else if (biome === BIOME.SAND_FLATS) {
+        if (r < 0.12) plant('seagrass', x, above, z, '#6d9258', 0.5 + random() * 0.8);
+        if (r > 0.975) plant('starfish', x, above, z, pick(random, ['#e08a6d', '#c96b8a', '#d9a04f']), 1);
+        if (r > 0.992) {
+          set(x, above, z, CLAM);
+          clams.push({ x, y: above, z });
+        }
+        if (r > 0.93 && r <= 0.94) set(x, h, z, RIPPLED_SAND);
+      } else if (biome === BIOME.REEF) {
+        const coral = r;
+        if (coral < 0.055) {
+          const tall = 1 + Math.floor(random() * 3);
+          for (let y = above; y < above + tall; y += 1) set(x, y, z, random() < 0.4 ? BRAIN_CORAL : CORAL_BRANCH);
+          coralSites.push({ x, y: above, z, biome });
+        } else if (coral > 0.935) {
+          plant('fan', x, above, z, pick(random, ['#e07a9e', '#e89a52', '#a87fd0', '#4fc0b4', '#e8c95a']), 0.8 + random() * 1.3);
+        } else if (coral > 0.905) {
+          plant('anemone', x, above, z, pick(random, ['#e07a9e', '#e89a52', '#a87fd0', '#4fc0b4', '#e8c95a']), 0.7 + random() * 0.9);
+        }
+        if (r > 0.991) {
+          set(x, above, z, SPONGE);
+        }
+        if (r > 0.993) {
+          set(x, above, z, CLAM);
+          clams.push({ x, y: above, z });
+        }
+      } else if (biome === BIOME.TRENCH) {
+        if (r < 0.06) set(x, above, z, GLOW_ORE);
+        if (r > 0.96) plant('fan', x, above, z, pick(random, ['#4fc0b4', '#a87fd0', '#e07a9e']), 0.6 + random() * 0.8);
+      } else if (biome === BIOME.RIDGE) {
+        if (r > 0.7) plant('anemone', x, above, z, pick(random, ['#e89a52', '#e8c95a', '#e07a9e']), 0.5 + random() * 0.7);
       }
     }
   }
-  return { x: cx + 0.5, y: SEA_START + 4, z: cz + 0.5 };
+
+  // ---- the shell house and the wreck ----
+  const colTop = (x, z) => {
+    for (let y = maxY - 1; y >= 0; y -= 1) if (get(x, y, z) !== AIR) return y;
+    return 0;
+  };
+  const worldApi = { inBounds, set, get, surfaceY: colTop, isSolid: (x, y, z) => get(x, y, z) !== AIR, sizeX, sizeZ, maxY };
+  const house = buildShellHouse(worldApi);
+  const wreck = buildWreck(worldApi, seed, random);
+
+  // ---- air vents: bubbling columns that refill a diver's breath ----
+  const ventSites = [
+    [HOUSE.x + 14, HOUSE.z + 15], [HOUSE.x - 16, HOUSE.z + 6], [30, 52], [24, 88],
+    [56, 130], [88, 132], [116, 128], [136, 114], [140, 40], [58, 20],
+  ];
+  for (const [vx, vz] of ventSites) {
+    if (vx < 4 || vz < 4 || vx >= sizeX - 4 || vz >= sizeZ - 4) continue;
+    const vy = heights[vx + vz * sizeX];
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        if (Math.abs(dx) + Math.abs(dz) > 1) continue;
+        if (get(vx + dx, vy + 1, vz + dz) === AIR) set(vx + dx, vy + 1, vz + dz, GLOW_ORE);
+      }
+    }
+    set(vx, vy + 1, vz, AIR);
+    vents.push({ x: vx + 0.5, y: vy + 1, z: vz + 0.5, height: 14 + Math.floor(random() * 12), radius: 3.4 });
+  }
+
+  // ---- arches on the ridge ----
+  for (let a = 0; a < 3; a += 1) {
+    const ax = 124 + Math.floor(random() * 24);
+    const az = 22 + Math.floor(random() * 48);
+    const by = heights[ax + az * sizeX] + 1;
+    const span = 5 + Math.floor(random() * 3);
+    for (let i = 0; i <= span; i += 1) {
+      const lift = Math.round(Math.sin((i / span) * Math.PI) * 4);
+      for (let y = by; y <= by + lift + 1; y += 1) set(ax + i, y, az, (i + y) % 4 === 0 ? MOSSY_BASALT : BASALT);
+      if (i === 0 || i === span) {
+        for (let d = -1; d <= 1; d += 1) for (let y = by; y <= by + 2; y += 1) set(ax + i, y, az + d, BASALT);
+      }
+    }
+  }
+
+  const spawn = house.spawn;
+  return {
+    blocks,
+    heights,
+    biomeMap,
+    spawn,
+    house,
+    wreck,
+    plants,
+    vents,
+    clams,
+    seed,
+  };
+}
+
+function inBounds(x, y, z) {
+  return x >= 0 && y >= 0 && z >= 0 && x < WORLD.sizeX && y < WORLD.height && z < WORLD.sizeZ;
 }

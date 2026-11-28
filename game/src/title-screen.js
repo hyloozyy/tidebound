@@ -1,5 +1,5 @@
-// The three places the game stops: the title card over the island, the pause veil, and the end card
-// for a drowning or for the tenth tide. One small module owns those DOM screens and their buttons.
+// The three places the game stops: the title card over the live reef, the pause veil, and the end card
+// for a drowned diver or for eight currents survived. One module owns those DOM screens and buttons.
 
 export function createTitleScreen({ onPlay, onResume, onRestart }) {
   const title = document.getElementById('title-screen');
@@ -13,8 +13,9 @@ export function createTitleScreen({ onPlay, onResume, onRestart }) {
   const endTitle = document.getElementById('end-title');
   const endSub = document.getElementById('end-sub');
   const endScore = document.getElementById('end-score');
-  const endTides = document.getElementById('end-tides');
+  const endCurrents = document.getElementById('end-currents');
   const endPearls = document.getElementById('end-pearls');
+  const endSealed = document.getElementById('end-sealed');
 
   playButton.addEventListener('click', () => onPlay());
   restartButton.addEventListener('click', () => onRestart());
@@ -42,17 +43,18 @@ export function createTitleScreen({ onPlay, onResume, onRestart }) {
     end.classList.remove('hidden', 'lost', 'won');
     end.classList.add(kind);
     if (kind === 'won') {
-      endKicker.textContent = 'TEN TIDES SURVIVED';
-      endTitle.textContent = 'THE TIDE TURNS';
-      endSub.textContent = 'You kept a dry room above a drowning island. The sea falls back.';
+      endKicker.textContent = 'EIGHT CURRENTS SURVIVED';
+      endTitle.textContent = 'THE DEEP ACCEPTS YOU';
+      endSub.textContent = 'Your sealed reef-house held through every current. Somewhere above, the sun finds the shell.';
     } else {
-      endKicker.textContent = 'YOUR AIR RAN OUT';
-      endTitle.textContent = 'THE SEA TOOK YOU';
-      endSub.textContent = 'The tide keeps what it catches. Build a sealed room, and a way up to the air.';
+      endKicker.textContent = 'YOUR BREATH RAN OUT';
+      endTitle.textContent = 'THE DEEP TOOK YOU';
+      endSub.textContent = 'The sea keeps what it catches. Seal a room, patch the cracks, and keep an air vent in sight.';
     }
     endScore.textContent = String(stats.score);
-    endTides.textContent = String(stats.tides);
+    endCurrents.textContent = String(stats.currents ?? stats.tides ?? 0);
     endPearls.textContent = String(stats.pearls);
+    endSealed.textContent = String(stats.sealed ?? 0);
   }
 
   function anyVisible() {
