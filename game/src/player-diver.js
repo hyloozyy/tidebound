@@ -47,30 +47,58 @@ export function raycastBlocks(world, origin, direction, maxDistance) {
 
 function buildShellPick() {
   const group = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: 0xb08a5e, emissive: 0x2a1c10 });
-  const nacre = new THREE.MeshLambertMaterial({ color: 0xffe4d6, emissive: 0x6b443c });
-  const pearl = new THREE.MeshLambertMaterial({ color: 0xeafcff, emissive: 0x8fb8bc });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.62, 6), wood);
-  handle.rotation.z = -0.15;
-  handle.position.set(0, -0.12, 0);
+  const wood = new THREE.MeshLambertMaterial({ color: 0xb3895c, emissive: 0x33200f });
+  const nacre = new THREE.MeshLambertMaterial({ color: 0xffe7d9, emissive: 0x704238 });
+  const nacrePink = new THREE.MeshLambertMaterial({ color: 0xf2c3b4, emissive: 0x5c2f2a });
+  const pearl = new THREE.MeshLambertMaterial({ color: 0xeaffff, emissive: 0x9fc8cb });
+  const coral = new THREE.MeshLambertMaterial({ color: 0xe08a6f, emissive: 0x3a1810 });
+
+  // Driftwood haft, worn smooth, with a coral lashing where the head is bound on.
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, 0.9, 7), wood);
+  handle.rotation.z = -0.16;
+  handle.position.set(0, -0.08, 0);
   group.add(handle);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 6), new THREE.MeshLambertMaterial({ color: 0x5c4327 }));
-  grip.position.set(0.02, -0.34, 0);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.17, 7), new THREE.MeshLambertMaterial({ color: 0x6d4d2c }));
+  grip.position.set(0.035, -0.42, 0);
+  grip.rotation.z = -0.16;
   group.add(grip);
-  // A conch-blade head: a flared cone with a pearl at its crown.
-  const blade = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 5), nacre);
-  blade.rotation.z = -1.25;
-  blade.rotation.y = 0.2;
-  blade.position.set(0.02, 0.24, 0);
-  group.add(blade);
-  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), pearl);
-  tip.position.set(-0.21, 0.3, 0);
-  group.add(tip);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 4, 8), new THREE.MeshLambertMaterial({ color: 0xc9967e }));
-  ring.position.set(0.02, 0.14, 0);
-  ring.rotation.x = Math.PI / 2;
-  group.add(ring);
-  group.scale.setScalar(0.62);
+  const lash = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.019, 5, 10), coral);
+  lash.position.set(0.02, 0.28, 0);
+  lash.rotation.x = Math.PI / 2;
+  group.add(lash);
+
+  // The pick head: one curved nacre bar with a pearl ridge and two pointed tips.
+  const head = new THREE.Group();
+  head.position.set(0.02, 0.36, 0);
+  head.rotation.z = 0.08;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.15), nacre);
+  bar.rotation.z = -0.06;
+  head.add(bar);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.035, 0.17), pearl);
+  ridge.position.set(0, 0.065, 0);
+  head.add(ridge);
+  // Left pick, a long curved point.
+  const left = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.4, 6), nacrePink);
+  left.rotation.z = Math.PI / 2 + 0.22;
+  left.position.set(-0.36, 0.03, 0);
+  head.add(left);
+  // Right pick, hooked down like a shell's lip.
+  const right = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 6), nacre);
+  right.rotation.z = -Math.PI / 2 + 0.5;
+  right.position.set(0.34, -0.02, 0);
+  head.add(right);
+  // Three raised growth ribs across the head and a pearl set in the middle.
+  for (let i = -1; i <= 1; i += 1) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.075, 0.165), nacrePink);
+    rib.position.set(i * 0.11, 0.045, 0);
+    head.add(rib);
+  }
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), pearl);
+  gem.position.set(0, 0.02, 0.09);
+  head.add(gem);
+  group.add(head);
+
+  group.scale.setScalar(0.44);
   return group;
 }
 
@@ -104,8 +132,8 @@ export class PlayerDiver {
     this.swing = 0;
     this.swingTimer = 0;
     this.hand = buildShellPick();
-    this.hand.position.set(0.46, -0.46, -0.72);
-    this.hand.rotation.set(0.18, -0.25, -0.12);
+    this.hand.position.set(0.46, -0.44, -0.86);
+    this.hand.rotation.set(0.16, -0.24, -0.1);
     this.handRest = this.hand.position.clone();
     camera.add(this.hand);
     this._bind();

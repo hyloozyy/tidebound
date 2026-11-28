@@ -15,10 +15,11 @@ export function tileUV(tile) {
   const col = tile % ATLAS_COLS;
   const row = Math.floor(tile / ATLAS_COLS);
   const inset = 0.5 / ATLAS_PX;
+  const atlasH = TILE_PX * ATLAS_ROWS;
   const u0 = (col * TILE_PX) / ATLAS_PX + inset;
-  const v0 = 1 - ((row + 1) * TILE_PX) / ATLAS_PX + inset;
+  const v0 = 1 - ((row + 1) * TILE_PX) / atlasH + inset;
   const u1 = ((col + 1) * TILE_PX) / ATLAS_PX - inset;
-  const v1 = 1 - (row * TILE_PX) / ATLAS_PX - inset;
+  const v1 = 1 - (row * TILE_PX) / atlasH - inset;
   return [u0, v0, u1, v1];
 }
 
@@ -259,8 +260,8 @@ function shellPlateTile(v) {
 
 function pearlBrickTile(v) {
   return (ctx, x0, y0, random) => {
-    base(ctx, x0, y0, '#b6a8b0');
-    ctx.fillStyle = '#a2949d';
+    base(ctx, x0, y0, '#e4d8e0');
+    ctx.fillStyle = '#d9ccd6';
     ctx.fillRect(x0, y0, S, S);
     // Two courses, offset, each brick with a pearl at its heart.
     for (let row = 0; row < 2; row += 1) {
@@ -268,22 +269,22 @@ function pearlBrickTile(v) {
       const offset = row === 0 ? 0 : -4;
       for (let col = -1; col < 3; col += 1) {
         const x = x0 + col * 8 + offset + 2;
-        ctx.fillStyle = row === 0 ? '#ded0d6' : '#d6c7ce';
+        ctx.fillStyle = row === 0 ? '#f4ecf2' : '#ece0e9';
         ctx.fillRect(x, y + 1, 7, 6);
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.fillRect(x + 1, y + 2, 5, 1);
         const px = x + 3 + (v % 2);
         const py = y + 3;
-        ctx.fillStyle = '#f3eef4';
+        ctx.fillStyle = '#fff8fd';
         ctx.beginPath();
         ctx.arc(px + 0.5, py + 0.5, 1.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#d9cbd8';
+        ctx.fillStyle = '#e5d8e3';
         ctx.fillRect(px, py, 1, 1);
       }
     }
-    dots(ctx, x0, y0, random, '#f2ecf3', 5);
-    dots(ctx, x0, y0, random, '#7c6b75', 4);
+    dots(ctx, x0, y0, random, '#fffafd', 5);
+    dots(ctx, x0, y0, random, '#c9b6c4', 3);
   };
 }
 

@@ -31,7 +31,7 @@ export function stageShot(name, ctx) {
     game.mode = 'title';
     title.showTitle();
     hud.hide();
-    placeDiver(ctx, cx + 17, floor + 8, cz + 19, cx, floor + 6.4, cz + 2);
+    placeDiver(ctx, cx + 12, floor + 9, cz + 18, cx, floor + 5.6, cz + 2);
     api.game.currents = 2;
     api.game.sealedCells = air.count;
     hudState(ctx);
@@ -39,7 +39,7 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, cx + 5, floor + 9.5, cz + 25, cx + 1.0, floor + 5.0, cz);
+    placeDiver(ctx, cx + 3.0, floor + 6.0, cz + 18.5, cx, floor + 5.6, cz + 2);
     api.game.currents = 3;
     api.game.pearls = 7;
     api.game.currentRemaining = 62;
@@ -53,7 +53,7 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, box.x0 + 2.0, box.y0 + 2.2, box.z1 - 0.7, box.frontX + 0.5, box.y0 + 2.8, box.z0 + 1.5);
+    placeDiver(ctx, box.x1 - 0.6, box.y0 + 1.7, box.z0 + 0.4, box.x0 + 0.8, box.y0 + 2.3, box.frontZ + 0.5);
     api.game.currents = 4;
     api.game.pearls = 9;
     api.game.currentRemaining = 38;
@@ -71,23 +71,23 @@ export function stageShot(name, ctx) {
     const trenchX = 82;
     const trenchZ = 132;
     const trenchFloor = world.surfaceY(trenchX, trenchZ);
-    // A richer outcrop of glow-ore for the shot, clustered on the trench floor and walls.
-    for (let i = 0; i < 26; i += 1) {
-      const gx = trenchX + Math.round(Math.sin(i * 2.4) * (3 + (i % 5)));
-      const gz = trenchZ + Math.round(Math.cos(i * 1.7) * (4 + (i % 7)));
+    // One rich vent outcrop for the shot, clustered on the trench floor ahead of the diver.
+    for (let i = 0; i < 9; i += 1) {
+      const gx = trenchX - 3 + Math.round(Math.sin(i * 2.4) * 2);
+      const gz = trenchZ - 4 + Math.round(Math.cos(i * 1.7) * 2);
       const gy = world.surfaceY(gx, gz);
       if (gy > 4) world.set(gx, gy + 1, gz, GLOW_ORE, true);
-      if (i % 4 === 0) world.set(gx, gy + 2, gz, GLOW_ORE, true);
     }
-    world.set(trenchX - 5, trenchFloor + 1, trenchZ - 3, AIR, true);
     air.recompute();
     renderer.rebuildAll();
-    placeDiver(ctx, trenchX + 9, 30, trenchZ + 10, trenchX - 2, 24, trenchZ - 4);
+    placeDiver(ctx, trenchX + 9, trenchFloor + 2.6, trenchZ + 9, trenchX - 2, trenchFloor + 2.4, trenchZ - 5);
     api.game.currents = 5;
     api.game.pearls = 11;
     api.game.currentRemaining = 19;
     api.game.air = 0.24;
     api.game.sealedCells = air.count;
+    controls.headInWater = true;
+    controls.headInAir = false;
     hudState(ctx);
   } else if (name === 'lost' || name === 'gameover' || name === 'won') {
     game.mode = name === 'won' ? 'won' : 'lost';
