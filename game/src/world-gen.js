@@ -52,10 +52,11 @@ function surfaceBlock(x, z, height, seed) {
     if (patch < -0.3) return KELP_CLAY;
     return SAND;
   }
-  if (slope >= 4 || (height >= SEA_START + 10 && patch > 0.1)) {
-    return patch > 0.42 ? BASALT : CORAL_STONE;
+  if (slope >= 4 || height >= SEA_START + 7) {
+    // The high spine is coral stone and dark basalt; the beaches stay warm sand.
+    return patch > 0.05 ? BASALT : CORAL_STONE;
   }
-  if (patch > 0.6 && height > SEA_START + 5) return CORAL_STONE;
+  if (patch > 0.48 && height > SEA_START + 3) return CORAL_STONE;
   return SAND;
 }
 

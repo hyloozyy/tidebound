@@ -43,14 +43,14 @@ function pixels(ctx, random, x0, y0, colors, chance = 0.35) {
 function sandTile(ctx, x0, y0, random) {
   ctx.fillStyle = '#e4cf97';
   ctx.fillRect(x0, y0, TILE_PX, TILE_PX);
-  pixels(ctx, random, x0, y0, ['#d9c086', '#efdcab', '#cfb479', '#f3e6bd'], 0.5);
-  for (let i = 0; i < 14; i += 1) {
+  pixels(ctx, random, x0, y0, ['#ddc68e', '#ecd9a6', '#d5bd85', '#f0e0b7'], 0.28);
+  for (let i = 0; i < 8; i += 1) {
     const x = x0 + Math.floor(random() * 30);
     const y = y0 + Math.floor(random() * 32);
-    ctx.fillStyle = '#c2a56c';
+    ctx.fillStyle = '#cdb37c';
     ctx.fillRect(x, y, 2, 1);
   }
-  speckle(ctx, random, x0, y0, '#fbf0c8', 10);
+  speckle(ctx, random, x0, y0, '#f8ebc2', 6);
 }
 
 function coralTile(ctx, x0, y0, random) {
