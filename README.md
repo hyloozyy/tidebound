@@ -1,3 +1,8 @@
+[![make.fun · make-minecraft-01](https://make.fun/badge/make-minecraft-01.svg)](https://make.fun/bounty/make-minecraft-01)
+[![rank](https://make.fun/badge/make-minecraft-01/hyloozyy/tidebound/rank.svg)](https://make.fun/bounty/make-minecraft-01/leaderboard)
+[![reward](https://make.fun/badge/make-minecraft-01/hyloozyy/tidebound/reward.svg)](https://make.fun/bounty/make-minecraft-01)
+Built for the make.fun bounty: https://make.fun/bounty/make-minecraft-01
+
 # TIDEBOUND
 
 A first-person voxel sandbox on a seeded tropical island where **the sea rises one block every 90
