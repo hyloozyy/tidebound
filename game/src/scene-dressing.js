@@ -30,24 +30,24 @@ export function createWindowGlow(scene, portholes = []) {
       map: texture,
       color: 0xffb264,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.34,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }));
     halo.position.set(point.x, point.y, point.z);
-    halo.scale.setScalar(7.5);
+    halo.scale.setScalar(4.6);
     halo.renderOrder = 5;
     group.add(halo);
     const core = new THREE.Sprite(new THREE.SpriteMaterial({
       map: texture,
       color: 0xffd9a2,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.62,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }));
     core.position.set(point.x, point.y, point.z);
-    core.scale.setScalar(2.9);
+    core.scale.setScalar(1.9);
     core.renderOrder = 5;
     group.add(core);
     windows.push({ halo, core, phase: point.x * 0.7 + point.y });
@@ -57,8 +57,8 @@ export function createWindowGlow(scene, portholes = []) {
   function update(elapsed) {
     for (const window of windows) {
       const breathe = 0.5 + 0.5 * Math.sin(elapsed * 1.1 + window.phase);
-      window.halo.material.opacity = 0.4 + breathe * 0.16;
-      window.core.material.opacity = 0.72 + breathe * 0.2;
+      window.halo.material.opacity = 0.28 + breathe * 0.12;
+      window.core.material.opacity = 0.54 + breathe * 0.16;
     }
   }
 

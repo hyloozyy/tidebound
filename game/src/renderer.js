@@ -22,8 +22,8 @@ function crackCanvas(stage) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(18, 12, 10, 0.9)';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = 'rgba(255, 132, 96, 0.95)';
+  ctx.lineWidth = 1.5;
   const branches = 2 + stage * 2;
   for (let i = 0; i < branches; i += 1) {
     let x = 4 + ((i * 7) % 24);
@@ -37,11 +37,11 @@ function crackCanvas(stage) {
       ctx.lineTo(Math.max(1, Math.min(30, x)), Math.min(31, y));
     }
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(90, 150, 140, 0.35)';
-    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = 'rgba(255, 236, 200, 0.6)';
+    ctx.lineWidth = 0.75;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(18, 12, 10, 0.9)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(255, 132, 96, 0.95)';
+    ctx.lineWidth = 1.5;
   }
   return canvas;
 }
@@ -167,6 +167,7 @@ export function createRenderer(canvas, world, air, fx) {
     texture.minFilter = THREE.NearestFilter;
     const material = new THREE.MeshBasicMaterial({
       map: texture,
+      color: 0xffb08a,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -261,8 +262,8 @@ export function createRenderer(canvas, world, air, fx) {
     scene.fog.density = airMix > 0.4 ? 0.022 * (1 - airMix) + 0.012 * airMix : 0.018 + dip * 0.014;
     scene.background.copy(farFog);
     renderer.setClearColor(farFog);
-    hemi.intensity = 2.0 * (1 - airMix * 0.5) + 0.35;
-    sun.intensity = 1.75 * (1 - airMix * 0.4);
+    hemi.intensity = 1.85 * (1 - airMix * 0.5) + 0.32;
+    sun.intensity = 1.5 * (1 - airMix * 0.4);
     post.material.uniforms.uAir.value = airMix;
     lowAir = state.air < 0.32 && !state.headInAir ? 1 : Math.max(0, lowAir - dt * 0.8);
     post.material.uniforms.uLowAir.value = lowAir;

@@ -1,9 +1,9 @@
 // Deterministic screenshot stages for ?shot=<scene>&seed=N. Each one puts the real game into a pose:
-// the shell house on the reef at play, the sealed room seen from inside through a glass hatch, the
-// trench with its glowing vents and jellyfish, and the drowned end card. Then it paints twice and sets
-// window.__shotReady.
+// the hero shot of the conch house, the sealed room seen through a porthole, a deep current cracking
+// the shell, the drift over the trench with its vents and jellyfish, the drowned end card, and the
+// title screen. Then it paints twice and sets window.__shotReady.
 
-import { AIR, GLOW_ORE, SEA_GLASS, SHELL_PLATE } from './block-registry.js';
+import { BLOCKS, AIR as AIR_BLOCK, GLOW_ORE } from './block-registry.js';
 import { HOUSE, PLAYER, SEA_LEVEL } from './config.js';
 
 function placeDiver(ctx, eyeX, eyeY, eyeZ, tx, ty, tz) {
@@ -21,51 +21,95 @@ function hudState(ctx) {
   ctx.hud.update(ctx.api.hudState());
 }
 
+/** Crack the exposed shell and stream a little water out of it, without flooding the sealed room. */
+function crackTheShell(ctx, count) {
+  const { world, game, house } = ctx;
+  const outerZ = Math.round((house.portholes?.[0]?.z ?? house.roomBox.z1 + 4) - 0.6);
+  const leaks = [];
+  for (let y = house.roomBox.y0 + 1; y <= house.roomBox.y1 + 1 && leaks.length < count; y += 1) {
+    for (let dx = -6; dx <= 6 && leaks.length < count; dx += 1) {
+      const x = Math.round(house.roomBox.x0 + (house.roomBox.x1 - house.roomBox.x0) / 2) + dx;
+      const id = world.get(x, y, outerZ);
+      if (id === AIR_BLOCK || !BLOCKS[id]?.solid) continue;
+      const stage = 2 + (leaks.length % 2);
+      game.cracks.set(`${x},${y},${outerZ}`, { x, y, z: outerZ, stage });
+      leaks.push({ x, y, z: outerZ });
+    }
+  }
+  ctx.api.refreshCracks();
+  return leaks;
+}
+
 export function stageShot(name, ctx) {
-  const { world, air, renderer, controls, game, hud, title, api } = ctx;
+  const { world, air, renderer, controls, game, hud, title, api, house } = ctx;
   const floor = HOUSE.floor;
   const cx = HOUSE.x;
   const cz = HOUSE.z;
+  const box = house.roomBox;
 
   if (name === 'title') {
     game.mode = 'title';
     title.showTitle();
     hud.hide();
-    placeDiver(ctx, cx + 12, floor + 9, cz + 18, cx, floor + 5.6, cz + 2);
-    api.game.currents = 2;
-    api.game.sealedCells = air.count;
+    // A low three-quarter view, the lit shell behind the wordmark and light shafts from the left.
+    placeDiver(ctx, cx + 3.0, floor + 9.0, cz + 27.0, cx, floor + 6.2, cz + 0.5);
+    game.currents = 2;
+    game.sealedCells = air.count;
     hudState(ctx);
   } else if (name === 'cover' || name === 'play' || name === 'house') {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    // Three-quarter view from the right: the whole conch, its spiral spire against the light shafts,
-    // the garden and kelp at the sides, the school crossing the shaft behind it.
-    placeDiver(ctx, cx + 10.0, floor + 9.6, cz + 20.0, cx + 1.2, floor + 7.8, cz + 1);
-    api.game.currents = 3;
-    api.game.pearls = 7;
-    api.game.currentRemaining = 26;
-    api.game.air = 0.78;
-    api.game.combo = { text: 'PERFECT PATCH', count: 3, bonus: 120, tone: 'gold' };
-    api.game.sealedCells = air.count;
+    // Low and slightly upward: the conch house fills half the frame, the light shafts break from the
+    // upper left and the school sweeps across its front.
+    placeDiver(ctx, cx + 8.5, floor + 4.6, cz + 22.0, cx - 0.5, floor + 8.8, cz + 1.5);
+    game.currents = 3;
+    game.pearls = 7;
+    game.currentRemaining = 26;
+    game.air = 0.78;
+    game.combo = { text: 'PERFECT PATCH', count: 3, bonus: 120, tone: 'gold' };
+    game.sealedCells = air.count;
     controls.headInWater = true;
     controls.headInAir = false;
     hudState(ctx);
   } else if (name === 'air' || name === 'sealed') {
-    const box = ctx.house.roomBox;
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, box.x0 + 0.9, box.y0 + 1.7, box.z1 - 0.5, box.x1 - 0.7, box.y0 + 1.3, box.z0 + 0.6);
-    api.game.currents = 4;
-    api.game.pearls = 9;
-    api.game.currentRemaining = 38;
-    api.game.air = 1;
-    api.game.sealedCells = air.count;
-    api.game.message = { kicker: 'ROOM SEALED', text: `+${air.count} air cells · it is dry in here`, tone: 'good' };
-    api.game.messageRemaining = 999;
-    controls.headInWater = false;
-    controls.headInAir = true;
+    // In open water, looking in through a porthole: blue sea around the glass, warm dry room beyond.
+    const port = house.portholes?.[1] ?? house.portholes?.[0];
+    if (port) {
+      placeDiver(ctx, port.x, port.y + 0.3, port.z + 3.8, port.x, port.y - 0.1, port.z - 2);
+      ctx.particles?.bubbleStream(port.x + 1.2, port.y + 1.2, port.z + 1.8, 5);
+    }
+    game.currents = 4;
+    game.pearls = 9;
+    game.currentRemaining = 38;
+    game.air = 0.92;
+    game.sealedCells = air.count;
+    game.message = { kicker: 'ROOM SEALED', text: `+${air.count} air cells · it is dry in here`, tone: 'good' };
+    game.messageRemaining = 999;
+    controls.headInWater = true;
+    controls.headInAir = false;
+    hudState(ctx);
+  } else if (name === 'danger' || name === 'current') {
+    game.mode = 'paused';
+    title.hideAll();
+    hud.show();
+    const leaks = crackTheShell(ctx, 11);
+    for (const leak of leaks.slice(0, 4)) {
+      ctx.particles?.bubbleStream(leak.x + 0.5, leak.y + 0.6, leak.z + 0.7, 5);
+    }
+    placeDiver(ctx, cx + 7.4, floor + 5.4, cz + 16.5, cx - 1.0, floor + 7.2, cz + 4.2);
+    game.currents = 5;
+    game.pearls = 9;
+    game.currentRemaining = 3;
+    game.air = 0.19;
+    game.sealedCells = air.count;
+    game.message = { kicker: 'DEEP CURRENT!', text: 'The shell is cracking · patch the leaks', tone: 'bad' };
+    game.messageRemaining = 999;
+    controls.headInWater = true;
+    controls.headInAir = false;
     hudState(ctx);
   } else if (name === 'explore' || name === 'trench' || name === 'kelp') {
     game.mode = 'paused';
@@ -74,7 +118,6 @@ export function stageShot(name, ctx) {
     const trenchX = 82;
     const trenchZ = 132;
     const trenchFloor = world.surfaceY(trenchX, trenchZ);
-    // A small vent outcrop for the shot, so the glow stays precious on the trench floor.
     for (let i = 0; i < 2; i += 1) {
       const gx = trenchX - 3 + Math.round(Math.sin(i * 2.4) * 2);
       const gz = trenchZ - 4 + Math.round(Math.cos(i * 1.7) * 2);
@@ -83,13 +126,12 @@ export function stageShot(name, ctx) {
     }
     air.recompute();
     renderer.rebuildAll();
-    // Hover above the trench lip so the walls, the scattered vents and a jellyfish all read at scale.
     placeDiver(ctx, trenchX + 15, trenchFloor + 11.1, trenchZ + 15, trenchX - 4, trenchFloor + 8.1, trenchZ - 8);
-    api.game.currents = 5;
-    api.game.pearls = 11;
-    api.game.currentRemaining = 19;
-    api.game.air = 0.24;
-    api.game.sealedCells = air.count;
+    game.currents = 5;
+    game.pearls = 11;
+    game.currentRemaining = 19;
+    game.air = 0.24;
+    game.sealedCells = air.count;
     controls.headInWater = true;
     controls.headInAir = false;
     hudState(ctx);
@@ -97,9 +139,9 @@ export function stageShot(name, ctx) {
     game.mode = name === 'won' ? 'won' : 'lost';
     hud.hide();
     placeDiver(ctx, cx + 18, SEA_LEVEL - 8, cz + 24, cx, floor + 6, cz);
-    api.game.pearls = name === 'won' ? 16 : 11;
-    api.game.currents = name === 'won' ? 8 : 6;
-    api.game.sealedCells = air.count;
+    game.pearls = name === 'won' ? 16 : 11;
+    game.currents = name === 'won' ? 8 : 6;
+    game.sealedCells = air.count;
     title.showEnd(name === 'won' ? 'won' : 'lost', {
       score: name === 'won' ? 4620 : 3180,
       currents: name === 'won' ? 8 : 6,
@@ -111,16 +153,16 @@ export function stageShot(name, ctx) {
   renderer.updateAtmosphere(0, 0.016, {
     headInAir: controls.headInAir,
     eyeY: controls.position.y + PLAYER.eye,
-    air: api.game.air,
+    air: game.air,
     headInWater: controls.headInWater,
   });
   if (ctx.particles) {
-    // Warm the particle system up so the chimney, vents and breath already have bubbles in the air.
+    // Warm the particle system up so the chimney, vents, leaks and breath already have bubbles rising.
     const eye = { x: controls.position.x, y: controls.position.y + PLAYER.eye, z: controls.position.z, headInWater: controls.headInWater };
     for (let i = 0; i < 160; i += 1) ctx.particles.update(1 / 30, 2 + i / 30, renderer.camera, eye);
   }
   renderer.setHighlight(null, null);
-  renderer.setCracks([]);
+  renderer.setCracks(game.cracks.size > 0 ? [...game.cracks.values()] : []);
   renderer.updateDirtyChunks();
   renderer.render(2);
   requestAnimationFrame(() => {
