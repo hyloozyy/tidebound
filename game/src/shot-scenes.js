@@ -39,7 +39,7 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, cx + 3.0, floor + 6.0, cz + 18.5, cx, floor + 5.6, cz + 2);
+    placeDiver(ctx, cx + 2.0, floor + 7.6, cz + 24.0, cx + 0.4, floor + 6.4, cz + 1);
     api.game.currents = 3;
     api.game.pearls = 7;
     api.game.currentRemaining = 62;
@@ -53,7 +53,7 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, box.x1 - 0.6, box.y0 + 1.7, box.z0 + 0.4, box.x0 + 0.8, box.y0 + 2.3, box.frontZ + 0.5);
+    placeDiver(ctx, box.x0 + 0.9, box.y0 + 1.7, box.z1 - 0.5, box.x1 - 0.7, box.y0 + 1.3, box.z0 + 0.6);
     api.game.currents = 4;
     api.game.pearls = 9;
     api.game.currentRemaining = 38;

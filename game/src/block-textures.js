@@ -1,7 +1,8 @@
-// The game's own block art: forty-four 16×16 pixel tiles painted in code, three variants for most
+// The game's own block art: forty-five 16×16 pixel tiles painted in code, three variants for most
 // materials, into one atlas. Sand, rippled sand, gravel, basalt columns, mossy basalt, porous coral
 // stone, brain coral, sea-glass, nacre shell plate, pearl brick, driftwood, kelp, sponge, glow-ore,
-// lantern jelly, giant clams, coral branches and a treasure chest. No borrowed textures.
+// lantern jelly, giant clams, coral branches, a treasure chest and the conch's ridge shell. No
+// borrowed textures.
 
 import { createRandom } from './random.js';
 
@@ -513,7 +514,29 @@ function chestTile() {
   };
 }
 
-/** The 44 tile painters, in atlas order, matching block-registry's tile ranges. */
+function ridgeShellTile(v) {
+  return (ctx, x0, y0, random) => {
+    base(ctx, x0, y0, '#e2cdb6');
+    // Fine growth striations: a slightly darker cream with a pale lit edge on each ridge.
+    for (let y = 0; y < S; y += 1) {
+      const fold = Math.sin((y + v * 2.5) * 0.9) * 0.5 + 0.5;
+      ctx.fillStyle = fold > 0.62 ? '#d9c2a9' : '#e6d3bd';
+      ctx.fillRect(x0, y0 + y, S, 1);
+      if (fold > 0.9) ctx.fillStyle = '#f2e5d3';
+      if (fold > 0.9) ctx.fillRect(x0, y0 + y, S, 1);
+    }
+    // A soft pearl wash in one corner.
+    const sheen = ctx.createLinearGradient(x0, y0, x0 + S, y0 + S);
+    sheen.addColorStop(0, 'rgba(255, 250, 242, 0.22)');
+    sheen.addColorStop(0.55, 'rgba(255, 246, 238, 0)');
+    sheen.addColorStop(1, 'rgba(214, 178, 172, 0.16)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x0, y0, S, S);
+    dots(ctx, x0, y0, random, '#f5e9d9', 4);
+  };
+}
+
+/** The 45 tile painters, in atlas order, matching block-registry's tile ranges. */
 const PAINTERS = [
   ...Array.from({ length: 3 }, (_, i) => sandTile(i)),
   ...Array.from({ length: 3 }, (_, i) => rippledTile(i)),
@@ -533,6 +556,7 @@ const PAINTERS = [
   ...Array.from({ length: 2 }, (_, i) => clamTile(i)),
   ...Array.from({ length: 3 }, (_, i) => coralBranchTile(i)),
   chestTile(),
+  ridgeShellTile(0),
 ];
 
 /** Paint the atlas once. Returns the canvas; the renderer wraps it as a nearest-sampled texture. */

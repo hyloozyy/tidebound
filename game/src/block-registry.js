@@ -1,4 +1,4 @@
-// The block table: the eighteen materials the sea floor is made of, what each one is worth, and how
+// The block table: the nineteen materials the sea floor is made of, what each one is worth, and how
 // it behaves. Every block has an atlas tile range (2 to 4 hand-painted variants), a hardness for
 // mining, a strength that decides how many deep currents it survives, and flags for glass, glow and
 // the passable kelp fronds. Nothing here is borrowed from another game.
@@ -22,6 +22,7 @@ export const LANTERN_JELLY = 15;
 export const CLAM = 16;
 export const CORAL_BRANCH = 17;
 export const CHEST = 18;
+export const RIDGE_SHELL = 19;
 
 /**
  * A block's row. `tile` is its first atlas tile, `variants` how many were painted, `solid` whether
@@ -49,6 +50,7 @@ export const BLOCKS = [
   { id: 16, name: 'Giant Clam', tile: 38, variants: 2, solid: true, opaque: true, hardness: 0.8, strength: 2, glow: 0.12, glowColor: '#bfefff', collect: 'pearl' },
   { id: 17, name: 'Coral Branch', tile: 40, variants: 3, solid: false, opaque: false, passable: true, cutout: true, hardness: 0.5, strength: 1 },
   { id: 18, name: 'Treasure Chest', tile: 43, variants: 1, solid: true, opaque: true, hardness: 0.9, strength: 3, collect: 'treasure' },
+  { id: 19, name: 'Ridge Shell', tile: 44, variants: 1, solid: true, opaque: true, hardness: 1.6, strength: 6 },
 ];
 
 /** Every block's atlas tile count, so the texture painter and mesher agree. */
