@@ -1,5 +1,5 @@
 // Deterministic screenshot stages for ?shot=<scene>&seed=N. Each one puts the real game into a pose:
-// the hero shot of the conch house, the sealed room seen through a porthole, a deep current cracking
+// the hero shot of the conch house, the dry sealed room from the inside, a deep current cracking
 // the shell, the drift over the trench with its vents and jellyfish, the drowned end card, and the
 // title screen. Then it paints twice and sets window.__shotReady.
 
@@ -76,12 +76,14 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    // In open water, looking in through a porthole: blue sea around the glass, warm dry room beyond.
-    const port = house.portholes?.[1] ?? house.portholes?.[0];
-    if (port) {
-      placeDiver(ctx, port.x, port.y + 0.3, port.z + 3.8, port.x, port.y - 0.1, port.z - 2);
-      ctx.particles?.bubbleStream(port.x + 1.2, port.y + 1.2, port.z + 1.8, 5);
-    }
+    // Inside the sealed room, against the back wall looking at the door: the sponge bed on the right,
+    // the driftwood shelf on the left, the lantern overhead, the rug underfoot and the blue sea
+    // through the front-wall porthole. A wide lens fits the whole dry room.
+    renderer.camera.fov = 100;
+    renderer.camera.updateProjectionMatrix();
+    placeDiver(ctx, box.x0 + 4.9, box.y0 + 1.55, box.z0 + 0.4, box.x0 + 4.6, box.y0 + 1.65, box.z1 + 1.2);
+    controls.headInWater = false;
+    controls.headInAir = true;
     game.currents = 4;
     game.pearls = 9;
     game.currentRemaining = 38;
@@ -89,8 +91,6 @@ export function stageShot(name, ctx) {
     game.sealedCells = air.count;
     game.message = { kicker: 'ROOM SEALED', text: `+${air.count} air cells · it is dry in here`, tone: 'good' };
     game.messageRemaining = 999;
-    controls.headInWater = true;
-    controls.headInAir = false;
     hudState(ctx);
   } else if (name === 'danger' || name === 'current') {
     game.mode = 'paused';
