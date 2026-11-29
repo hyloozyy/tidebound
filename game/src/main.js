@@ -19,6 +19,7 @@ import { createFishSchools } from './fauna-fish-school.js';
 import { createJellyfish, createEel } from './fauna-jellyfish.js';
 import { createCrabs } from './fauna-crabs.js';
 import { createParticles } from './particles.js';
+import { createWindowGlow } from './scene-dressing.js';
 
 const MAX_FRAME = 0.2;
 const params = new URLSearchParams(window.location.search);
@@ -45,6 +46,7 @@ const title = createTitleScreen({
 });
 
 const particles = createParticles(renderer.scene, generated.vents, generated.house.chimney, world);
+const windowGlow = createWindowGlow(renderer.scene, generated.house.portholes);
 const plants = createPlants(renderer.scene, generated.plants);
 const fish = createFishSchools(renderer.scene, world, seed);
 const jellies = createJellyfish(renderer.scene, seed);
@@ -141,6 +143,7 @@ function frame(now) {
   jellies.update(dt, elapsed);
   crabs.update(dt, elapsed);
   eel.update(dt, elapsed);
+  windowGlow.update(elapsed);
   particles.update(dt, elapsed, renderer.camera, {
     x: controls.position.x,
     y: controls.position.y + PLAYER.eye,

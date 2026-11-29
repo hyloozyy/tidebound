@@ -115,12 +115,9 @@ export function stageShot(name, ctx) {
     headInWater: controls.headInWater,
   });
   if (ctx.particles) {
-    ctx.particles.update(0.016, 2, renderer.camera, {
-      x: controls.position.x,
-      y: controls.position.y + PLAYER.eye,
-      z: controls.position.z,
-      headInWater: controls.headInWater,
-    });
+    // Warm the particle system up so the chimney, vents and breath already have bubbles in the air.
+    const eye = { x: controls.position.x, y: controls.position.y + PLAYER.eye, z: controls.position.z, headInWater: controls.headInWater };
+    for (let i = 0; i < 160; i += 1) ctx.particles.update(1 / 30, 2 + i / 30, renderer.camera, eye);
   }
   renderer.setHighlight(null, null);
   renderer.setCracks([]);

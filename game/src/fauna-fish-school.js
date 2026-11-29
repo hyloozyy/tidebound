@@ -71,7 +71,7 @@ export function createFishSchools(scene, world, seed) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const schools = [];
   const schoolsSpec = [
-    { x: 80, z: 92, y: 40, count: 70, spread: 12, radius: 13 },
+    { x: 78, z: 90, y: 41, count: 110, spread: 15, radius: 18 },
     { x: 38, z: 60, y: 38, count: 44, spread: 10, radius: 16 },
     { x: 118, z: 126, y: 26, count: 26, spread: 8, radius: 11 },
   ];
@@ -105,10 +105,10 @@ export function createFishSchools(scene, world, seed) {
   const rays = [];
   for (let i = 0; i < 3; i += 1) {
     rays.push({
-      cx: 74 + i * 22,
-      cz: 66 + i * 16,
-      radius: 12 + i * 3,
-      height: 44 - i * 3,
+      cx: i === 0 ? 80 : 74 + i * 22,
+      cz: i === 0 ? 78 : 66 + i * 16,
+      radius: i === 0 ? 20 : 12 + i * 3,
+      height: i === 0 ? 46.5 : 44 - i * 3,
       phase: i * 2.1,
       speed: 0.075 + i * 0.012,
     });
@@ -214,7 +214,7 @@ export function createFishSchools(scene, world, seed) {
       rayMesh.setMatrixAt(i, matrix.compose(
         new THREE.Vector3(ray.cx + Math.cos(a) * ray.radius, ray.height + Math.sin(a * 2) * 1.2, ray.cz + Math.sin(a) * ray.radius),
         quaternion.setFromEuler(euler.set(0.08 * Math.sin(a * 3), a + Math.PI / 2, 0.14 * Math.sin(a * 2), 'YXZ')),
-        scale.setScalar(1.4 + i * 0.25),
+        scale.setScalar(i === 0 ? 2.1 : 1.4 + i * 0.25),
       ));
     });
     rayMesh.instanceMatrix.needsUpdate = true;

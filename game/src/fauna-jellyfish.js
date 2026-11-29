@@ -34,7 +34,7 @@ export function createJellyfish(scene, seed) {
     const bellMaterial = new THREE.MeshLambertMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.58,
       transparent: true,
       opacity: 0.46,
       side: THREE.DoubleSide,

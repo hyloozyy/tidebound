@@ -201,6 +201,7 @@ export function buildShellHouse(world) {
   }
 
   // ---- two round porthole windows set into the front of the body, one either side of the lip ----
+  const portholes = [];
   for (const px of [mouthX - 5.0, mouthX + 5.0]) {
     const py = floor + 5.8;
     for (let dy = -1; dy <= 1; dy += 1) {
@@ -214,6 +215,7 @@ export function buildShellHouse(world) {
         if (surface === null) continue;
         set(px + dx, py + dy, surface, SEA_GLASS);
         set(px + dx, py + dy, surface - 1, SEA_GLASS);
+        if (dx === 0 && dy === 0) portholes.push({ x: px + 0.5, y: py + 0.5, z: surface + 0.6 });
       }
     }
   }
@@ -299,6 +301,7 @@ export function buildShellHouse(world) {
     room: { x: mouthX, y: ry0 + 1, z: cz },
     roomBox: { x0: rx0 - 1, x1: rx1 + 1, y0: ry0, y1: ry1, z0: rz0, z1: rz1, frontZ: rz1 + 1 },
     chimney: { x: chimX + 0.5, y: chimTop + 5, z: chimZ + 0.5 },
+    portholes,
     lamps: [
       { x: cx + 1, y: ry1, z: cz + 1, color: 0xffd9a8, intensity: 7, distance: 11 },
       { x: mouthX, y: mouthY + 2, z: cz + 6, color: 0xffd9a8, intensity: 4, distance: 8 },
