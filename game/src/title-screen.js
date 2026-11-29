@@ -5,8 +5,10 @@ import { logoMarkup } from './logo.js';
 
 export function createTitleScreen({ onPlay, onResume, onRestart }) {
   const title = document.getElementById('title-screen');
-  const titleLogo = document.getElementById('title-logo');
-  if (titleLogo) titleLogo.innerHTML = logoMarkup();
+  for (const id of ['title-logo', 'end-logo', 'pause-logo']) {
+    const slot = document.getElementById(id);
+    if (slot) slot.innerHTML = logoMarkup();
+  }
   const end = document.getElementById('end-screen');
   const pause = document.getElementById('pause-screen');
   const playButton = document.getElementById('play-btn');

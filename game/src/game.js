@@ -270,6 +270,7 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
     if (game.mode !== MODE_PLAY) return;
     game.mode = MODE_PAUSED;
     controls.enabled = false;
+    hud.hide();
     title.showPause();
   }
 
