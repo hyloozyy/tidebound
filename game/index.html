@@ -70,7 +70,7 @@
   #compass-needle { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; transform: translateX(-50%); border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--coral); }
   #compass-read { font: 700 10px var(--font-body); letter-spacing: 0.24em; color: var(--cream-dim); margin-top: 5px; }
 
-  #air-wrap { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); width: 360px; text-align: center; opacity: 0; transition: opacity 0.3s; }
+  #air-wrap { position: absolute; left: 50%; bottom: 176px; transform: translateX(-50%); width: 330px; text-align: center; opacity: 0; transition: opacity 0.3s; }
   #air-wrap.show { opacity: 1; }
   #air-wrap .label { justify-content: center; }
   #air-bubbles { display: flex; gap: 6px; justify-content: center; margin-top: 7px; }
@@ -172,9 +172,10 @@
   .radio-name span { color: var(--seaglass); opacity: 0.75; }
   .radio-line { font: 600 12px/1.42 var(--font-body); color: var(--pearl); margin-top: 3px; }
 
-  #decision { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); min-width: 440px; padding: 9px 17px 10px; border-radius: 14px; background: linear-gradient(150deg, rgba(255, 123, 107, 0.2), rgba(7, 26, 43, 0.93) 62%); border: 1px solid rgba(255, 123, 107, 0.48); box-shadow: 0 0 26px rgba(255, 123, 107, 0.16), 0 14px 34px rgba(0, 0, 0, 0.45); backdrop-filter: blur(7px); }
-  .dec-head { font: 800 8.5px var(--font-body); letter-spacing: 0.26em; color: var(--coral); display: flex; gap: 6px; align-items: center; }
-  .dec-opt { font: 700 12.5px var(--font-body); color: var(--pearl); margin-top: 4px; }
+  #decision { position: absolute; left: 50%; bottom: 102px; transform: translateX(-50%); width: 344px; padding: 6px 13px 7px; border-radius: 12px; background: linear-gradient(150deg, rgba(255, 123, 107, 0.2), rgba(7, 26, 43, 0.93) 62%); border: 1px solid rgba(255, 123, 107, 0.48); box-shadow: 0 0 22px rgba(255, 123, 107, 0.16), 0 10px 26px rgba(0, 0, 0, 0.45); backdrop-filter: blur(7px); }
+  .dec-head { font: 800 7.5px var(--font-body); letter-spacing: 0.22em; color: var(--coral); display: flex; gap: 5px; align-items: center; }
+  .dec-head .ico { width: 11px; height: 11px; }
+  .dec-opt { font: 700 11px var(--font-body); color: var(--pearl); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dec-opt b { color: var(--gold); }
 
   #combo { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }

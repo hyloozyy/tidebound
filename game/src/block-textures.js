@@ -232,9 +232,9 @@ function seaGlassTile(v) {
 
 function shellPlateTile(v) {
   return (ctx, x0, y0, random) => {
-    base(ctx, x0, y0, '#efe0cd');
-    // Nacre: a few broad, calm bands that shift from cream to a faint coral pink.
-    const bands = ['#f3e7d6', '#efdfd0', '#f6ead9', '#ecd7c6', '#f1e2d2'];
+    base(ctx, x0, y0, '#f8ded2');
+    // Nacre: broad, calm bands that shift from warm cream to a clear coral pink.
+    const bands = ['#fdeade', '#f9dcd0', '#ffe7d9', '#ffd0bd', '#fbdfd4'];
     for (let y = 0; y < S; y += 1) {
       const band = bands[(Math.floor(y / 4) + v) % bands.length];
       ctx.fillStyle = band;
@@ -242,27 +242,28 @@ function shellPlateTile(v) {
     }
     // A soft pearly sheen across part of the plate.
     const sheen = ctx.createLinearGradient(x0, y0, x0 + S, y0 + S);
-    sheen.addColorStop(0, 'rgba(255, 252, 245, 0)');
-    sheen.addColorStop(0.45 + v * 0.05, 'rgba(255, 252, 245, 0.45)');
-    sheen.addColorStop(1, 'rgba(226, 190, 184, 0.12)');
+    sheen.addColorStop(0, 'rgba(255, 248, 238, 0)');
+    sheen.addColorStop(0.45 + v * 0.05, 'rgba(255, 243, 230, 0.5)');
+    sheen.addColorStop(1, 'rgba(255, 156, 132, 0.2)');
     ctx.fillStyle = sheen;
     ctx.fillRect(x0, y0, S, S);
     // One fine growth line, and a pale radial rib.
-    ctx.strokeStyle = 'rgba(186, 152, 140, 0.35)';
+    ctx.strokeStyle = 'rgba(214, 132, 112, 0.42)';
     ctx.beginPath();
     ctx.moveTo(x0, y0 + 8 + v);
     ctx.lineTo(x0 + S, y0 + 8 + v);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 250, 242, 0.5)';
+    ctx.fillStyle = 'rgba(255, 244, 232, 0.65)';
     ctx.fillRect(x0 + 3 + v * 4, y0, 1, S);
-    dots(ctx, x0, y0, random, '#fff7ec', 4);
+    dots(ctx, x0, y0, random, '#fff2e6', 4);
+    dots(ctx, x0, y0, random, '#ffb9a4', 2);
   };
 }
 
 function pearlBrickTile(v) {
   return (ctx, x0, y0, random) => {
-    base(ctx, x0, y0, '#e4d8e0');
-    ctx.fillStyle = '#d9ccd6';
+    base(ctx, x0, y0, '#f6ded6');
+    ctx.fillStyle = '#edcec6';
     ctx.fillRect(x0, y0, S, S);
     // Two courses, offset, each brick with a pearl at its heart.
     for (let row = 0; row < 2; row += 1) {
@@ -270,7 +271,7 @@ function pearlBrickTile(v) {
       const offset = row === 0 ? 0 : -4;
       for (let col = -1; col < 3; col += 1) {
         const x = x0 + col * 8 + offset + 2;
-        ctx.fillStyle = row === 0 ? '#f4ecf2' : '#ece0e9';
+        ctx.fillStyle = row === 0 ? '#fff0e6' : '#fbe2d7';
         ctx.fillRect(x, y + 1, 7, 6);
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.fillRect(x + 1, y + 2, 5, 1);
@@ -280,12 +281,12 @@ function pearlBrickTile(v) {
         ctx.beginPath();
         ctx.arc(px + 0.5, py + 0.5, 1.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#e5d8e3';
+        ctx.fillStyle = '#ffbfa9';
         ctx.fillRect(px, py, 1, 1);
       }
     }
-    dots(ctx, x0, y0, random, '#fffafd', 5);
-    dots(ctx, x0, y0, random, '#c9b6c4', 3);
+    dots(ctx, x0, y0, random, '#fff6ec', 5);
+    dots(ctx, x0, y0, random, '#ffb9a4', 3);
   };
 }
 
@@ -516,23 +517,24 @@ function chestTile() {
 
 function ridgeShellTile(v) {
   return (ctx, x0, y0, random) => {
-    base(ctx, x0, y0, '#e2cdb6');
-    // Fine growth striations: a slightly darker cream with a pale lit edge on each ridge.
+    base(ctx, x0, y0, '#f2d2bd');
+    // Fine growth striations: a warm cream with coral shading and a pale lit edge on each ridge.
     for (let y = 0; y < S; y += 1) {
       const fold = Math.sin((y + v * 2.5) * 0.9) * 0.5 + 0.5;
-      ctx.fillStyle = fold > 0.62 ? '#d9c2a9' : '#e6d3bd';
+      ctx.fillStyle = fold > 0.62 ? '#e8bfa7' : '#f4d5c0';
       ctx.fillRect(x0, y0 + y, S, 1);
-      if (fold > 0.9) ctx.fillStyle = '#f2e5d3';
+      if (fold > 0.9) ctx.fillStyle = '#ffe3d0';
       if (fold > 0.9) ctx.fillRect(x0, y0 + y, S, 1);
     }
     // A soft pearl wash in one corner.
     const sheen = ctx.createLinearGradient(x0, y0, x0 + S, y0 + S);
-    sheen.addColorStop(0, 'rgba(255, 250, 242, 0.22)');
-    sheen.addColorStop(0.55, 'rgba(255, 246, 238, 0)');
-    sheen.addColorStop(1, 'rgba(214, 178, 172, 0.16)');
+    sheen.addColorStop(0, 'rgba(255, 248, 238, 0.3)');
+    sheen.addColorStop(0.55, 'rgba(255, 240, 228, 0)');
+    sheen.addColorStop(1, 'rgba(255, 160, 134, 0.22)');
     ctx.fillStyle = sheen;
     ctx.fillRect(x0, y0, S, S);
-    dots(ctx, x0, y0, random, '#f5e9d9', 4);
+    dots(ctx, x0, y0, random, '#fff0df', 4);
+    dots(ctx, x0, y0, random, '#ffbda8', 2);
   };
 }
 
