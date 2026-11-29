@@ -4,6 +4,7 @@
 
 import { BLOCKS, HOTBAR } from './block-registry.js';
 import { tileIcon } from './block-textures.js';
+import { logoMarkup } from './logo.js';
 
 const BUBBLES = 12;
 const COMPASS_PX_PER_DEG = 2.6;
@@ -39,6 +40,8 @@ export function createHud(atlasCanvas) {
   const ribbon = document.getElementById('compass-ribbon');
   const compassRead = document.getElementById('compass-read');
   const ventNote = document.getElementById('vent-note');
+  const hudLogo = document.getElementById('hud-logo');
+  if (hudLogo) hudLogo.innerHTML = logoMarkup();
 
   // ---- compass ribbon ----
   for (let deg = -360; deg <= 720; deg += 15) {

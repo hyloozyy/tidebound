@@ -1,8 +1,12 @@
 // The three places the game stops: the title card over the live reef, the pause veil, and the end card
 // for a drowned diver or for eight currents survived. One module owns those DOM screens and buttons.
 
+import { logoMarkup } from './logo.js';
+
 export function createTitleScreen({ onPlay, onResume, onRestart }) {
   const title = document.getElementById('title-screen');
+  const titleLogo = document.getElementById('title-logo');
+  if (titleLogo) titleLogo.innerHTML = logoMarkup();
   const end = document.getElementById('end-screen');
   const pause = document.getElementById('pause-screen');
   const playButton = document.getElementById('play-btn');
