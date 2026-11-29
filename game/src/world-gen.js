@@ -131,7 +131,8 @@ export function generateWorld(seed) {
           clams.push({ x, y: above, z });
         }
       } else if (biome === BIOME.TRENCH) {
-        if (r < 0.012) set(x, above, z, GLOW_ORE);
+        // Glow-ore is precious: a few small clusters, not a lit-up trench floor.
+        if (r < 0.0012) set(x, above, z, GLOW_ORE);
         if (r > 0.96) plant('fan', x, above, z, pick(random, ['#4fc0b4', '#a87fd0', '#e07a9e']), 0.6 + random() * 0.8);
       } else if (biome === BIOME.RIDGE) {
         if (r > 0.7) plant('anemone', x, above, z, pick(random, ['#e89a52', '#e8c95a', '#e07a9e']), 0.5 + random() * 0.7);

@@ -73,8 +73,8 @@ export function stageShot(name, ctx) {
     const trenchX = 82;
     const trenchZ = 132;
     const trenchFloor = world.surfaceY(trenchX, trenchZ);
-    // One rich vent outcrop for the shot, clustered on the trench floor ahead of the diver.
-    for (let i = 0; i < 9; i += 1) {
+    // A small vent outcrop for the shot, so the glow stays precious on the trench floor.
+    for (let i = 0; i < 2; i += 1) {
       const gx = trenchX - 3 + Math.round(Math.sin(i * 2.4) * 2);
       const gz = trenchZ - 4 + Math.round(Math.cos(i * 1.7) * 2);
       const gy = world.surfaceY(gx, gz);
