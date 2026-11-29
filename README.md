@@ -73,9 +73,9 @@ warm-sand, teal-sea, coral-pink and dark-basalt palette. Sound is synthesized wi
 
 ## Deterministic screenshot scenes
 
-`?shot=title|tide|reef|lost&seed=N` stages a scene and sets `window.__shotReady`. `shots.json` lists
-the four screenshots and the query each was taken from. `?test` exposes a small handle used by
-`tools/playtest.js` (outside this repository).
+`?shot=cover|air|explore|lost&seed=N` stages a scene and sets `window.__shotReady`. `shots.json` lists
+the four screenshots (1280×720 JPEG, each under 256 KiB) and the query each was taken from. `?test`
+exposes a small handle used by `tools/playtest.js` (outside this repository).
 
 ## Hand-in
 

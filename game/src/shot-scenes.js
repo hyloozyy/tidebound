@@ -39,7 +39,9 @@ export function stageShot(name, ctx) {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
-    placeDiver(ctx, cx + 2.0, floor + 7.6, cz + 24.0, cx + 0.4, floor + 6.4, cz + 1);
+    // Three-quarter view from the right: the whole conch, its spiral spire against the light shafts,
+    // the garden and kelp at the sides, the school crossing the shaft behind it.
+    placeDiver(ctx, cx + 10.0, floor + 9.6, cz + 20.0, cx + 1.2, floor + 7.8, cz + 1);
     api.game.currents = 3;
     api.game.pearls = 7;
     api.game.currentRemaining = 62;
