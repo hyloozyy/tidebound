@@ -82,7 +82,8 @@ export function stageShot(name, ctx) {
     }
     air.recompute();
     renderer.rebuildAll();
-    placeDiver(ctx, trenchX + 9, trenchFloor + 2.6, trenchZ + 9, trenchX - 2, trenchFloor + 2.4, trenchZ - 5);
+    // Hover above the trench lip so the walls, the scattered vents and a jellyfish all read at scale.
+    placeDiver(ctx, trenchX + 15, trenchFloor + 11.1, trenchZ + 15, trenchX - 4, trenchFloor + 8.1, trenchZ - 8);
     api.game.currents = 5;
     api.game.pearls = 11;
     api.game.currentRemaining = 19;
