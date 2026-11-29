@@ -61,6 +61,7 @@ const api = createGame({
   title,
   particles,
   vents: generated.vents,
+  clams: generated.clams,
   house: generated.house,
   wreck: generated.wreck,
   eel,
@@ -154,6 +155,8 @@ function frame(now) {
   } else if (api.mode() !== 'paused') {
     renderer.setHighlight(null, null);
   }
+  // The shell pick only belongs on screen while the diver is in the water or a staged shot needs it.
+  controls.hand.visible = api.mode() === 'play' || (api.mode() === 'paused' && Boolean(shot));
   renderer.updateAtmosphere(elapsed, dt, api.atmosphereState());
   hud.update(api.hudState());
   renderer.render(elapsed);

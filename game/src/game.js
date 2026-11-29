@@ -2,7 +2,7 @@
 // cracks the outside of whatever you built; pearls and treasure are the reason to leave home; eight
 // currents survived is "The Deep Accepts You", and zero breath is "The Deep Took You".
 
-import { AIR, BLOCKS, CLAM, CHEST, STARTING_BLOCKS } from './block-registry.js';
+import { AIR, BLOCKS, CLAM, CHEST, SHELL_PLATE, STARTING_BLOCKS } from './block-registry.js';
 import { AIR as AIR_TUNING, CURRENT_SECONDS, HOUSE, PLAYER, SCORE, SEA_LEVEL, WIN_CURRENTS } from './config.js';
 
 export const MODE_TITLE = 'title';
@@ -32,7 +32,7 @@ const BLOCK_PUFF = {
   18: [0.5, 0.36, 0.2],
 };
 
-export function createGame({ world, air, renderer, controls, audio, hud, title, particles, vents, house, wreck, eel, seed }) {
+export function createGame({ world, air, renderer, controls, audio, hud, title, particles, vents, clams, house, wreck, eel, seed }) {
   const game = {
     mode: MODE_TITLE,
     currents: 0,
@@ -54,6 +54,10 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
     best: 0,
     flash: 0,
     vibration: 0,
+    reachedWreck: false,
+    combo: null,
+    comboRemaining: 0,
+    patchStreak: 0,
   };
   try {
     game.best = Number.parseInt(window.localStorage.getItem('tidebound-deep-best') ?? '0', 10) || 0;
@@ -103,7 +107,13 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
     if (delta > 0) {
       say('ROOM SEALED', `+${delta} air cells · it is dry in here`, 4.2, 'good');
       audio.sealed();
+      game.patchStreak = Math.min(9, game.patchStreak + 1);
+      game.combo = game.patchStreak >= 2
+        ? { text: 'PERFECT PATCH', count: game.patchStreak, bonus: delta * SCORE.airCell, tone: 'gold' }
+        : { text: 'SEALED!', count: 1, bonus: delta * SCORE.airCell, tone: 'gold' };
+      game.comboRemaining = 3.6;
     } else if (delta < 0) {
+      game.patchStreak = 0;
       say('THE SEA IS IN', `${Math.abs(delta)} air cells lost to the water`, 4.2, 'bad');
       audio.flood();
     }
@@ -326,6 +336,15 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
       }
     }
 
+    // The wreck counts as reached once the diver gets close enough to see its ribs.
+    if (!game.reachedWreck && wreck) {
+      const dw = Math.hypot(wreck.x - controls.position.x, wreck.z - controls.position.z);
+      if (dw < 14) {
+        game.reachedWreck = true;
+        say('THE WRECK', 'You found the drowned ship · the chests are yours to break', 4.4, 'good');
+      }
+    }
+
     // Deep current clock.
     game.currentRemaining -= dt;
     const second = Math.ceil(game.currentRemaining);
@@ -340,6 +359,10 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
     }
 
     game.vibration = Math.max(0, game.vibration - dt * 0.8);
+    if (game.comboRemaining > 0) {
+      game.comboRemaining -= dt;
+      if (game.comboRemaining <= 0) game.combo = null;
+    }
     if (game.messageRemaining > 0) {
       game.messageRemaining -= dt;
       if (game.messageRemaining <= 0) game.message = null;
@@ -352,8 +375,80 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
     return deg;
   }
 
+  const ventPoints = ventList.map((vent) => ({ x: vent.x, z: vent.z }));
+  const clamPoints = (clams ?? []).slice(0, 60).map((clam) => ({ x: clam.x, z: clam.z }));
+  const SIDE_NAMES = { n: 'north', e: 'east', s: 'south', w: 'west' };
+
+  function crackSides() {
+    const sides = { n: 0, e: 0, s: 0, w: 0 };
+    for (const crack of game.cracks.values()) {
+      const dx = crack.x - house.x;
+      const dz = crack.z - house.z;
+      if (Math.abs(dx) >= Math.abs(dz)) sides[dx >= 0 ? 'e' : 'w'] += 1;
+      else sides[dz >= 0 ? 's' : 'n'] += 1;
+    }
+    return sides;
+  }
+
+  function nearestVent() {
+    let best = null;
+    for (const vent of ventList) {
+      const d = Math.hypot(vent.x - controls.position.x, vent.z - controls.position.z);
+      if (!best || d < best.d) best = { d, vent };
+    }
+    return best;
+  }
+
+  function bearingWord(dx, dz) {
+    const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+    const a = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+    return names[Math.round(a / 45) % 8];
+  }
+
+  function objectives() {
+    const goal = 95;
+    return [
+      { id: 'seal', label: `Seal the shell house (${goal} air)`, progress: `${Math.min(game.sealedCells, goal)}/${goal}`, done: game.sealedCells >= goal, bonus: 200 },
+      { id: 'pearls', label: 'Collect 10 pearls', progress: `${Math.min(game.pearls, 10)}/10`, done: game.pearls >= 10, bonus: 150 },
+      { id: 'patch', label: 'Patch every crack before the current', progress: game.cracks.size > 0 ? `${game.cracks.size} open` : 'clear', done: game.cracks.size === 0, bonus: 300 },
+      { id: 'wreck', label: 'Reach the wreck', progress: game.reachedWreck ? 'found' : '·', done: game.reachedWreck, bonus: 250 },
+    ];
+  }
+
+  function radioAdvice() {
+    if (game.cracks.size > 0) return 'The current cracked us. Patch that wall before the sea drinks the room.';
+    if (game.air < 0.35) {
+      const near = nearestVent();
+      if (near) return `Breath is thin, diver. The nearest vent is ${Math.round(near.d)} m ${bearingWord(near.vent.x - controls.position.x, near.vent.z - controls.position.z)}.`;
+      return 'Breath is thin. Find a sealed room or a vent, and do it fast.';
+    }
+    if (game.currentRemaining < 20) return `Current in ${Math.ceil(game.currentRemaining)} s! Get inside and seal the door behind you.`;
+    if (game.pearls < 10) return 'Clams hide in the reef pockets and under the wreck shelf. Ten pearls makes a dive.';
+    if (game.sealedCells < 95) return 'Shell plates make the tightest wall. Close every gap and the room fills with air.';
+    return 'That shell house is holding. Keep the shell stocked and we both see the next current.';
+  }
+
+  function decisionPrompt() {
+    if (game.cracks.size === 0 && game.currentRemaining > 30) return null;
+    const shell = game.inventory.get(SHELL_PLATE) ?? 0;
+    const sides = crackSides();
+    let worst = 'e';
+    for (const key of ['n', 'e', 's', 'w']) if (sides[key] > sides[worst]) worst = key;
+    const near = nearestVent();
+    const ventText = near
+      ? `<b>${Math.round(near.d)} m ${bearingWord(near.vent.x - controls.position.x, near.vent.z - controls.position.z)}</b>`
+      : '<b>far</b>';
+    return [
+      `[1] ${game.cracks.size > 0 ? `Patch the ${SIDE_NAMES[worst]} wall` : 'Seal the nearest gap'} <b>(${shell} shell plates)</b>`,
+      `[2] Swim to the vent ${ventText}`,
+    ];
+  }
+
   function hudState() {
     const compass = heading();
+    const sides = crackSides();
+    const integrity = {};
+    for (const key of ['n', 'e', 's', 'w']) integrity[key] = Math.max(0, 100 - sides[key] * 16);
     return {
       air: game.air,
       headInWater: controls.headInWater,
@@ -372,6 +467,20 @@ export function createGame({ world, air, renderer, controls, audio, hud, title, 
       nearVent: game.ventGlow,
       cracks: game.cracks.size,
       best: game.best,
+      dive: Math.min(WIN_CURRENTS, game.currents + 1),
+      objectives: objectives(),
+      objectivesKicker: game.currentRemaining <= 20 ? 'THE CURRENT IS COMING' : 'SEAL THE HOUSE · SALVAGE THE REEF',
+      house: integrity,
+      radio: radioAdvice(),
+      decision: decisionPrompt(),
+      combo: game.combo,
+      map: {
+        player: { x: controls.position.x, z: controls.position.z, heading: compass },
+        house: { x: house.x, z: house.z },
+        wreck: wreck ? { x: wreck.x, z: wreck.z } : null,
+        vents: ventPoints,
+        clams: clamPoints,
+      },
     };
   }
 

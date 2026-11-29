@@ -44,8 +44,9 @@ export function stageShot(name, ctx) {
     placeDiver(ctx, cx + 10.0, floor + 9.6, cz + 20.0, cx + 1.2, floor + 7.8, cz + 1);
     api.game.currents = 3;
     api.game.pearls = 7;
-    api.game.currentRemaining = 62;
+    api.game.currentRemaining = 26;
     api.game.air = 0.78;
+    api.game.combo = { text: 'PERFECT PATCH', count: 3, bonus: 120, tone: 'gold' };
     api.game.sealedCells = air.count;
     controls.headInWater = true;
     controls.headInAir = false;

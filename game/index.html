@@ -39,12 +39,16 @@
 
   /* ---------- HUD ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; color: var(--cream); }
-  .panel { position: absolute; background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(4px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28); }
-  .label { font-size: 9px; letter-spacing: 0.26em; color: var(--teal); font-weight: 700; text-transform: uppercase; }
+  .panel { position: absolute; background: linear-gradient(158deg, rgba(15, 111, 122, 0.28) 0%, rgba(7, 26, 43, 0.86) 52%, rgba(7, 26, 43, 0.92) 100%); border: 1px solid var(--line); border-radius: 16px; padding: 11px 15px; backdrop-filter: blur(7px); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.14), inset 0 0 26px rgba(127, 227, 214, 0.07), 0 14px 36px rgba(0, 0, 0, 0.42); }
+  .panel::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(120% 90% at 18% 0%, rgba(127, 227, 214, 0.14), transparent 54%); }
+  .panel > * { position: relative; }
+  .label { font: 700 9px var(--font-body); letter-spacing: 0.24em; color: var(--seaglass); font-weight: 700; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+  .ico { width: 14px; height: 14px; flex: 0 0 auto; color: currentColor; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .big { font: 700 30px/1.02 var(--font-display); letter-spacing: 0.03em; }
-  .big span { font-size: 14px; color: var(--cream-dim); font-weight: 600; }
+  .big span { font-size: 13px; color: var(--cream-dim); font-weight: 600; }
   .row { font-size: 11px; color: var(--cream-dim); margin-top: 4px; letter-spacing: 0.08em; }
-  .row b { color: var(--cream); font-weight: 600; }
+  .row b { color: var(--cream); font-weight: 700; }
+  .row .ico { display: inline-block; vertical-align: -2px; margin-right: 3px; opacity: 0.85; }
 
   #depth-panel { left: 20px; top: 64px; min-width: 205px; }
   #depth-panel .big { color: var(--pearl); }
@@ -56,7 +60,7 @@
   #score-panel .big { color: var(--gold); }
   #sealed-line { color: var(--teal-soft); }
 
-  #compass { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: 300px; text-align: center; }
+  #compass { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); width: 290px; text-align: center; }
   #compass-window { position: relative; height: 30px; overflow: hidden; border-bottom: 1px solid rgba(246, 236, 214, 0.25); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
   #compass-ribbon { position: absolute; top: 0; left: 50%; height: 30px; white-space: nowrap; will-change: transform; }
   #compass-ribbon .mark { position: absolute; top: 0; width: 2px; height: 7px; background: rgba(246, 236, 214, 0.4); }
@@ -66,20 +70,22 @@
   #compass-needle { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; transform: translateX(-50%); border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--coral); }
   #compass-read { font: 700 10px var(--font-body); letter-spacing: 0.24em; color: var(--cream-dim); margin-top: 5px; }
 
-  #air-wrap { position: absolute; left: 50%; bottom: 106px; transform: translateX(-50%); width: 330px; text-align: center; opacity: 0; transition: opacity 0.3s; }
+  #air-wrap { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); width: 360px; text-align: center; opacity: 0; transition: opacity 0.3s; }
   #air-wrap.show { opacity: 1; }
-  #air-bubbles { display: flex; gap: 5px; justify-content: center; margin-top: 6px; }
-  .air-bubble { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(234, 252, 255, 0.65); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.85), rgba(127, 208, 207, 0.55) 45%, rgba(30, 110, 120, 0.35)); box-shadow: 0 0 8px rgba(127, 208, 207, 0.35); transition: opacity 0.18s, transform 0.18s; }
-  .air-bubble.gone { opacity: 0.12; transform: scale(0.72); box-shadow: none; }
-  .air-bubble.low { border-color: var(--coral); box-shadow: 0 0 8px rgba(231, 154, 140, 0.55); }
-  #air-note { font-size: 10px; letter-spacing: 0.14em; color: var(--teal-soft); margin-top: 5px; }
+  #air-wrap .label { justify-content: center; }
+  #air-bubbles { display: flex; gap: 6px; justify-content: center; margin-top: 7px; }
+  .air-bubble { width: 17px; height: 17px; border-radius: 50%; border: 1px solid rgba(246, 234, 216, 0.55); background: radial-gradient(circle at 34% 28%, #ffffff 0%, #bff6ee 22%, #7fe3d6 48%, #17606d 88%); box-shadow: inset -2px -3px 5px rgba(7, 26, 43, 0.5), 0 0 10px rgba(127, 227, 214, 0.45); transition: opacity 0.18s, transform 0.18s; }
+  .air-bubble.gone { opacity: 0.1; transform: scale(0.68); box-shadow: none; }
+  .air-bubble.low { border-color: #ff7b6b; background: radial-gradient(circle at 34% 28%, #ffe7de 0%, #ffb3a6 26%, #ff7b6b 55%, #7c241c 92%); box-shadow: inset -2px -3px 5px rgba(40, 8, 6, 0.55), 0 0 13px rgba(255, 123, 107, 0.75); }
+  #air-note { font-size: 10px; letter-spacing: 0.16em; color: var(--seaglass); margin-top: 6px; font-weight: 600; }
+  #air-wrap.low #air-note { color: var(--coral); }
 
-  #hotbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; }
-  .slot { width: 56px; height: 56px; border-radius: 9px; background: rgba(6, 28, 36, 0.72); border: 1px solid rgba(246, 236, 214, 0.2); position: relative; overflow: hidden; }
+  #hotbar { position: absolute; left: 50%; bottom: 38px; transform: translateX(-50%); display: flex; gap: 7px; }
+  .slot { width: 56px; height: 56px; border-radius: 13px; background: linear-gradient(160deg, rgba(15, 111, 122, 0.32), rgba(7, 26, 43, 0.84)); border: 1px solid rgba(127, 227, 214, 0.24); position: relative; overflow: hidden; box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.16), 0 6px 14px rgba(0, 0, 0, 0.36); }
   .slot img { width: 38px; height: 38px; image-rendering: pixelated; position: absolute; left: 9px; top: 5px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); }
-  .slot .key { position: absolute; left: 4px; top: 2px; font-size: 9px; color: var(--cream-dim); font-weight: 700; text-shadow: 0 1px 2px #000; }
-  .slot .count { position: absolute; right: 4px; bottom: 1px; font: 700 12px var(--font-body); color: var(--cream); text-shadow: 0 1px 2px #000; }
-  .slot.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 224, 160, 0.35), 0 0 18px rgba(255, 224, 160, 0.22); }
+  .slot .key { position: absolute; left: 5px; top: 2px; font: 700 9px var(--font-body); color: var(--cream-dim); text-shadow: 0 1px 2px #000; }
+  .slot .count { position: absolute; right: 5px; bottom: 1px; font: 800 12px var(--font-body); color: var(--cream); text-shadow: 0 1px 2px #000; }
+  .slot.sel { border-color: var(--gold); background: linear-gradient(160deg, rgba(255, 200, 97, 0.24), rgba(7, 26, 43, 0.86)); box-shadow: 0 0 0 2px rgba(255, 200, 97, 0.4), 0 0 22px rgba(255, 200, 97, 0.32), inset 0 1px 0 rgba(255, 246, 220, 0.3); }
   .slot.sel .key { color: var(--gold); }
   .slot .swatch-name { display: none; }
 
@@ -95,13 +101,100 @@
   #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
   #crosshair::after { left: 0; top: 9px; width: 20px; height: 2px; }
 
-  #banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.4s; min-width: 360px; }
+  #banner { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.32s; pointer-events: none; }
   #banner.show { opacity: 1; }
-  #banner .kicker { display: inline-block; font-size: 10px; letter-spacing: 0.4em; color: var(--teal); font-weight: 700; background: rgba(4, 22, 28, 0.55); padding: 4px 12px; border-radius: 999px; }
-  #banner .line { font: 700 30px/1.12 var(--font-display); letter-spacing: 0.03em; color: var(--cream); text-shadow: 0 0 22px rgba(127, 208, 207, 0.3), 0 2px 18px rgba(0, 0, 0, 0.8); margin-top: 8px; }
+  #banner .pill { display: inline-flex; align-items: center; gap: 13px; padding: 9px 26px 9px 12px; border-radius: 999px; background: linear-gradient(150deg, rgba(15, 111, 122, 0.5), rgba(7, 26, 43, 0.9) 60%); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.2), 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 24px rgba(127, 227, 214, 0.12); backdrop-filter: blur(8px); }
+  #banner.show .pill { animation: banner-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+  @keyframes banner-in { from { transform: translateY(-18px) scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+  #banner .badge { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; color: var(--seaglass); background: radial-gradient(circle at 35% 30%, rgba(127, 227, 214, 0.3), rgba(15, 111, 122, 0.18)); border: 1px solid rgba(127, 227, 214, 0.4); }
+  #banner .badge .ico { width: 20px; height: 20px; }
+  #banner .copy { text-align: left; }
+  #banner .kicker { display: block; font: 800 9px var(--font-body); letter-spacing: 0.34em; color: var(--seaglass); }
+  #banner .line { display: block; font: 700 22px/1.1 var(--font-display); letter-spacing: 0.02em; color: var(--pearl); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+  #banner.bad .badge { color: var(--coral); border-color: rgba(255, 123, 107, 0.65); background: radial-gradient(circle at 35% 30%, rgba(255, 123, 107, 0.35), rgba(80, 18, 14, 0.3)); box-shadow: 0 0 20px rgba(255, 123, 107, 0.35); }
   #banner.bad .kicker { color: var(--coral); }
+  #banner.good .badge { color: var(--gold); border-color: rgba(255, 200, 97, 0.7); background: radial-gradient(circle at 35% 30%, rgba(255, 200, 97, 0.36), rgba(90, 58, 12, 0.28)); box-shadow: 0 0 20px rgba(255, 200, 97, 0.4); }
   #banner.good .kicker { color: var(--gold); }
-  #banner.good .line { color: var(--pearl); }
+  #banner.good .line { color: #fff8e8; }
+
+  /* ---------- rich gameplay HUD ---------- */
+  #objectives-panel { left: 18px; top: 62px; width: 346px; padding: 11px 14px 10px; }
+  .obj-head { display: flex; align-items: center; justify-content: space-between; }
+  .obj-dive { font: 800 9px var(--font-body); letter-spacing: 0.16em; color: var(--cream-dim); }
+  .obj-dive b { font-size: 14px; color: var(--gold); }
+  .obj-kicker { margin-top: 5px; font: 800 10px var(--font-body); letter-spacing: 0.14em; color: var(--coral); text-transform: uppercase; }
+  .obj-kicker.calm { color: var(--seaglass); }
+  .obj-list { list-style: none; margin: 7px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .obj-item { display: flex; align-items: center; gap: 7px; font: 600 11px var(--font-body); color: var(--pearl); }
+  .obj-item .tick { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(127, 227, 214, 0.5); display: grid; place-items: center; color: transparent; flex: 0 0 auto; }
+  .obj-item .tick .ico { width: 10px; height: 10px; stroke-width: 3.4; }
+  .obj-item.done .tick { background: var(--seaglass); border-color: var(--seaglass); color: var(--navy); box-shadow: 0 0 10px rgba(127, 227, 214, 0.5); }
+  .obj-item.done .txt { color: var(--cream-dim); }
+  .obj-item .txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .obj-item .prog { font: 800 11px var(--font-body); color: var(--seaglass); }
+  .obj-item .bonus { margin-left: 2px; font: 800 9.5px var(--font-body); color: var(--gold); background: rgba(255, 200, 97, 0.1); border: 1px solid rgba(255, 200, 97, 0.32); border-radius: 6px; padding: 1px 6px; letter-spacing: 0.03em; }
+
+  #current-panel { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 330px; text-align: center; padding: 7px 16px 8px; border-radius: 15px; background: linear-gradient(180deg, rgba(7, 26, 43, 0.9), rgba(7, 26, 43, 0.52)); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.14), 0 12px 30px rgba(0, 0, 0, 0.4); backdrop-filter: blur(7px); }
+  .cur-label { font: 800 9px var(--font-body); letter-spacing: 0.3em; color: var(--seaglass); display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .cur-clock { font: 800 38px/0.98 var(--font-display); letter-spacing: 0.04em; color: var(--pearl); text-shadow: 0 0 20px rgba(127, 227, 214, 0.35); }
+  .cur-clock.soon { color: var(--coral); animation: pulse 1s infinite; }
+  .cur-track { height: 6px; border-radius: 99px; background: rgba(127, 227, 214, 0.12); overflow: hidden; margin: 3px 0 4px; border: 1px solid rgba(127, 227, 214, 0.18); }
+  .cur-fill { height: 100%; width: 62%; border-radius: 99px; background: linear-gradient(90deg, var(--seaglass), var(--gold)); transition: width 0.25s linear; }
+  .cur-fill.soon { background: linear-gradient(90deg, var(--coral), #ffb28a); }
+  .cur-sub { font: 800 8.5px var(--font-body); letter-spacing: 0.2em; color: var(--cream-dim); }
+  .cur-sub b { color: var(--gold); font-size: 10px; }
+
+  #minimap-panel { right: 18px; top: 12px; width: 164px; padding: 8px 12px 6px; }
+  #minimap { display: block; width: 132px; height: 132px; margin: 5px auto 1px; border-radius: 50%; }
+  #mini-foot { text-align: center; font: 800 8.5px var(--font-body); letter-spacing: 0.16em; color: var(--seaglass); }
+  #mini-foot #depth { color: var(--pearl); }
+
+  #house-panel { right: 18px; top: 200px; width: 214px; padding: 9px 12px 9px; }
+  .house-body { display: flex; gap: 10px; margin-top: 7px; align-items: center; }
+  .house-glyph { width: 42px; height: 44px; flex: 0 0 auto; fill: none; stroke: var(--seaglass); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(127, 227, 214, 0.4)); }
+  .house-bars { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .hb { display: flex; align-items: center; gap: 6px; font: 800 8px var(--font-body); color: var(--cream-dim); }
+  .hb span { width: 8px; }
+  .hb i { flex: 1; height: 5px; border-radius: 99px; background: rgba(4, 20, 30, 0.9); border: 1px solid rgba(127, 227, 214, 0.16); overflow: hidden; }
+  .hb b { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--seaglass), var(--gold)); transition: width 0.3s; }
+  .hb b.mid { background: linear-gradient(90deg, var(--gold), var(--coral)); }
+  .hb b.bad { background: var(--coral); box-shadow: 0 0 8px rgba(255, 123, 107, 0.7); }
+  .hb em { width: 26px; text-align: right; font-style: normal; color: var(--pearl); }
+  .house-foot { margin-top: 7px; display: flex; gap: 14px; font: 800 8.5px var(--font-body); letter-spacing: 0.1em; color: var(--cream-dim); }
+  .house-foot span { display: flex; align-items: center; gap: 4px; }
+  .house-foot .ico { width: 11px; height: 11px; }
+  .house-foot b { color: var(--gold); }
+
+  #radio-panel { left: 18px; bottom: 38px; width: 336px; padding: 8px 12px; display: flex; gap: 11px; align-items: center; }
+  .portrait { width: 58px; height: 58px; flex: 0 0 auto; border-radius: 12px; background: radial-gradient(circle at 40% 26%, #12626f, #071a2b 78%); border: 1px solid rgba(127, 227, 214, 0.42); display: grid; place-items: center; box-shadow: inset 0 0 18px rgba(127, 227, 214, 0.2); overflow: hidden; }
+  .portrait svg { width: 50px; height: 50px; shape-rendering: crispEdges; }
+  .radio-name { font: 800 9px var(--font-body); letter-spacing: 0.16em; color: var(--gold); }
+  .radio-name span { color: var(--seaglass); opacity: 0.75; }
+  .radio-line { font: 600 12px/1.42 var(--font-body); color: var(--pearl); margin-top: 3px; }
+
+  #decision { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); min-width: 440px; padding: 9px 17px 10px; border-radius: 14px; background: linear-gradient(150deg, rgba(255, 123, 107, 0.2), rgba(7, 26, 43, 0.93) 62%); border: 1px solid rgba(255, 123, 107, 0.48); box-shadow: 0 0 26px rgba(255, 123, 107, 0.16), 0 14px 34px rgba(0, 0, 0, 0.45); backdrop-filter: blur(7px); }
+  .dec-head { font: 800 8.5px var(--font-body); letter-spacing: 0.26em; color: var(--coral); display: flex; gap: 6px; align-items: center; }
+  .dec-opt { font: 700 12.5px var(--font-body); color: var(--pearl); margin-top: 4px; }
+  .dec-opt b { color: var(--gold); }
+
+  #combo { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  .combo-pill { font: 800 17px/1.1 var(--font-display); letter-spacing: 0.04em; color: var(--navy); background: linear-gradient(180deg, var(--gold), #ffb14e); padding: 5px 18px; border-radius: 999px; box-shadow: 0 0 22px rgba(255, 200, 97, 0.5), 0 8px 20px rgba(0, 0, 0, 0.42); animation: combo-in 0.3s ease-out; white-space: nowrap; }
+  .combo-pill.coral { background: linear-gradient(180deg, #ffb3a2, var(--coral)); box-shadow: 0 0 22px rgba(255, 123, 107, 0.5), 0 8px 20px rgba(0, 0, 0, 0.42); }
+  .combo-pill small { font: 800 9px var(--font-body); letter-spacing: 0.14em; opacity: 0.7; margin-left: 6px; }
+  @keyframes combo-in { from { transform: translateY(12px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  #score-panel { right: 18px; top: auto; bottom: 38px; width: 176px; min-width: 0; padding: 8px 13px 9px; text-align: right; }
+  #score-panel .label { justify-content: flex-end; }
+  #score { font: 800 28px/1 var(--font-display); letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 0 16px rgba(255, 200, 97, 0.3); margin-top: 2px; }
+  .score-rows { display: flex; gap: 11px; justify-content: flex-end; margin-top: 4px; font: 800 9px var(--font-body); letter-spacing: 0.1em; color: var(--cream-dim); }
+  .score-rows span { display: flex; align-items: center; gap: 3px; }
+  .score-rows .ico { width: 11px; height: 11px; }
+  .score-rows b { color: var(--pearl); font-size: 11px; }
+
+  #feature-strip { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; justify-content: center; gap: 24px; background: linear-gradient(180deg, rgba(7, 26, 43, 0.6), rgba(7, 26, 43, 0.96)); border-top: 1px solid rgba(127, 227, 214, 0.26); font: 800 9.5px var(--font-body); letter-spacing: 0.16em; color: var(--cream-dim); text-transform: uppercase; backdrop-filter: blur(6px); }
+  #feature-strip span { display: flex; align-items: center; gap: 6px; }
+  #feature-strip b { color: var(--gold); font-size: 11px; }
+  #feature-strip .ico { width: 12px; height: 12px; color: var(--seaglass); }
 
   #help { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.08em; color: rgba(246, 236, 214, 0.42); text-align: center; }
   #vent-note { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.18em; color: var(--teal-soft); opacity: 0; transition: opacity 0.3s; text-shadow: 0 1px 6px #000; }
@@ -158,36 +251,112 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-depth" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 12l4.5-4.5"/><path d="M12 4v2M20 12h-2M4 12h2"/></symbol>
+    <symbol id="i-pearl" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="9.6" cy="9.4" r="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-air" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="9.4" cy="9.2" r="1.8" fill="currentColor" stroke="none"/><path d="M6.6 15.4c1.2 1.1 2.6 1.7 4.1 1.9"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2.5 9.5c3-3.2 6 3.2 9.5 0s6.5 3.2 9.5 0"/><path d="M2.5 15c3-3.2 6 3.2 9.5 0s6.5 3.2 9.5 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.2v5.2l3.2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 6.5"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M5.6 10.4V20h12.8v-9.6"/><path d="M10 20v-5.2h4V20"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M7.4 7.4a6.5 6.5 0 000 9.2M16.6 7.4a6.5 6.5 0 010 9.2"/><path d="M4.4 4.4a10.8 10.8 0 000 15.2M19.6 4.4a10.8 10.8 0 010 15.2"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M15.4 8.6l-2.1 4.7-4.7 2.1 2.1-4.7z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2l7 2.8v5.6c0 4.2-3 7.3-7 9.2-4-1.9-7-5-7-9.2V6z"/><path d="M8.6 11.8l2.4 2.4 4.4-4.4"/></symbol>
+    <symbol id="i-crack" viewBox="0 0 24 24"><path d="M13.5 3l-3.5 6 4.2 2.4-4.6 5.2 2 4.4"/><path d="M9.2 15.2l-3.6 1.6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.8l2.2 6.2 6.2 2.2-6.2 2.2L12 19.6l-2.2-6.2L3.6 11.2l6.2-2.2z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  </defs>
+</svg>
 <canvas id="game" aria-label="TIDEBOUND: a first-person voxel dive where sealed rooms fill with air"></canvas>
 <div id="underwater"></div>
 <div id="lowair"></div>
 <div id="hud" class="hidden">
   <div id="hud-logo" class="hud-logo"></div>
-  <div id="depth-panel" class="panel">
-    <div class="label">Depth</div>
-    <div class="big"><span id="depth">20</span> <span>m below</span></div>
-    <div id="current-clock" class="row">NEXT CURRENT IN 02:00</div>
-    <div id="current-line" class="row">CURRENTS SURVIVED <b id="currents">0</b> / 8</div>
+
+  <div id="objectives-panel" class="panel">
+    <div class="obj-head">
+      <div class="label"><svg class="ico"><use href="#i-target"/></svg>Objectives</div>
+      <div class="obj-dive">DIVE <b id="obj-dive">1</b> / 8</div>
+    </div>
+    <div class="obj-kicker" id="obj-kicker">THE CURRENT IS COMING</div>
+    <ul id="obj-list" class="obj-list"></ul>
   </div>
+
+  <div id="current-panel">
+    <div class="cur-label"><svg class="ico"><use href="#i-wave"/></svg>DEEP CURRENT IN</div>
+    <div class="cur-clock" id="cur-clock">02:00</div>
+    <div class="cur-track"><div class="cur-fill" id="cur-fill"></div></div>
+    <div class="cur-sub">CURRENTS SURVIVED <b id="currents">0</b> / 8</div>
+  </div>
+
   <div id="compass">
     <div id="compass-window"><div id="compass-ribbon"></div><div id="compass-needle"></div></div>
     <div id="compass-read">SEA FLOOR</div>
   </div>
-  <div id="score-panel" class="panel">
-    <div class="label">Score</div>
-    <div id="score" class="big">0000</div>
-    <div id="pearl-line" class="row">PEARLS <b id="pearls">0</b></div>
-    <div id="sealed-line" class="row">SEALED AIR <b id="sealed">0</b> CELLS</div>
+
+  <div id="minimap-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-map"/></svg>Reef map</div>
+    <canvas id="minimap" width="132" height="132"></canvas>
+    <div id="mini-foot"><span id="depth">12</span> M BELOW · <span id="compass-read-small">NNW</span></div>
   </div>
+
+  <div id="house-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-house"/></svg>House status</div>
+    <div class="house-body">
+      <svg class="house-glyph" viewBox="0 0 24 24"><path d="M2.5 11.5L12 3.4l9.5 8.1"/><path d="M4.6 10.4V20.6h14.8V10.4"/><path d="M9.6 20.6v-5.4h4.8v5.4"/><path d="M8 8.6h8"/></svg>
+      <div class="house-bars">
+        <div class="hb"><span>N</span><i><b id="bar-n"></b></i><em id="pct-n">100%</em></div>
+        <div class="hb"><span>E</span><i><b id="bar-e"></b></i><em id="pct-e">100%</em></div>
+        <div class="hb"><span>S</span><i><b id="bar-s"></b></i><em id="pct-s">100%</em></div>
+        <div class="hb"><span>W</span><i><b id="bar-w"></b></i><em id="pct-w">100%</em></div>
+      </div>
+    </div>
+    <div class="house-foot"><span><svg class="ico"><use href="#i-crack"/></svg>CRACKS <b id="cracks">0</b></span><span><svg class="ico"><use href="#i-air"/></svg>AIR <b id="sealed">0</b></span></div>
+  </div>
+
+  <div id="radio-panel" class="panel">
+    <div class="portrait" id="radio-portrait"></div>
+    <div class="radio-copy">
+      <div class="radio-name">CAPT. BARNACLE <span>· REEF RADIO</span></div>
+      <div class="radio-line" id="radio-line">Seal the shell house, diver. Air is the only treasure that keeps.</div>
+    </div>
+  </div>
+
+  <div id="decision" class="hidden">
+    <div class="dec-head"><svg class="ico"><use href="#i-target"/></svg>DECISION · THE CURRENT IS NEAR</div>
+    <div class="dec-opt" id="dec-1"></div>
+    <div class="dec-opt" id="dec-2"></div>
+  </div>
+
+  <div id="combo"></div>
+
+  <div id="score-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-spark"/></svg>Score</div>
+    <div id="score" class="big">0000</div>
+    <div class="score-rows">
+      <span><svg class="ico"><use href="#i-pearl"/></svg>PEARLS <b id="pearls">0</b></span>
+      <span><svg class="ico"><use href="#i-house"/></svg>AIR <b id="sealed-2">0</b></span>
+    </div>
+  </div>
+
   <div id="air-wrap">
-    <div class="label">Breath</div>
+    <div class="label"><svg class="ico"><use href="#i-air"/></svg>Breath</div>
     <div id="air-bubbles"></div>
     <div id="air-note">AIR POCKET · BREATHING</div>
   </div>
   <div id="vent-note">AIR VENT · BREATH REFILLING</div>
   <div id="hotbar"></div>
-  <div id="help">WASD swim · Space ascend · Shift dive · LMB hold to mine · RMB place · 1–8 / wheel select · Esc pause</div>
-  <div id="banner"><div class="kicker"></div><div class="line"></div></div>
+  <div id="banner"><div class="pill"><span class="badge"><svg class="ico"><use href="#i-wave"/></svg></span><span class="copy"><span class="kicker"></span><span class="line"></span></span></div></div>
+
+  <div id="feature-strip">
+    <span><svg class="ico"><use href="#i-wave"/></svg><b id="feat-currents">8</b> currents</span>
+    <span><svg class="ico"><use href="#i-map"/></svg><b id="feat-biomes">6</b> biomes</span>
+    <span><svg class="ico"><use href="#i-house"/></svg><b id="feat-blocks">19</b> blocks</span>
+    <span><svg class="ico"><use href="#i-radio"/></svg><b id="feat-creatures">4</b> creatures</span>
+    <span><svg class="ico"><use href="#i-target"/></svg><b id="feat-objectives">4</b> objectives</span>
+  </div>
 </div>
 <div id="crosshair" class="hidden"></div>
 
