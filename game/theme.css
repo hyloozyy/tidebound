@@ -1,0 +1,14 @@
+/* The one palette, shared by every screen and panel. Keep in sync with game/src/theme.js. */
+:root {
+  --navy: #071a2b;
+  --ocean: #0f6f7a;
+  --seaglass: #7fe3d6;
+  --pearl: #f6ead8;
+  --coral: #ff7b6b;
+  --gold: #ffc861;
+  --ink: #04161c;
+  --muted: #a9bcbb;
+  --glass: rgba(7, 26, 43, 0.66);
+  --glass-deep: rgba(7, 26, 43, 0.84);
+  --line: rgba(127, 227, 214, 0.26);
+}

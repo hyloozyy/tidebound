@@ -51,20 +51,20 @@ export function createRenderer(canvas, world, air, fx) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(0x12626f);
+  renderer.setClearColor(0x071a2b);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#12626f');
-  scene.fog = new THREE.FogExp2('#12626f', 0.022);
+  scene.background = new THREE.Color('#071a2b');
+  scene.fog = new THREE.FogExp2('#071a2b', 0.022);
 
   const camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.06, 700);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
-  const hemi = new THREE.HemisphereLight('#9fe0e4', '#0a2b33', 1.7);
+  const hemi = new THREE.HemisphereLight('#9fe0e4', '#062028', 1.55);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#c8f2ff', 1.15);
-  sun.position.set(50, 120, 40);
+  const sun = new THREE.DirectionalLight('#ffe6b8', 1.35);
+  sun.position.set(-40, 130, -30);
   scene.add(sun);
   const fill = new THREE.DirectionalLight('#3f8fa0', 0.35);
   fill.position.set(-60, 20, -40);
@@ -146,9 +146,9 @@ export function createRenderer(canvas, world, air, fx) {
   scene.add(seaSurface);
 
   const rays = createGodRays(uniforms, [
-    { x: 80, z: 78, radius: 17, count: 12, offset: 0.2 },
-    { x: 40, z: 62, radius: 15, count: 7, offset: 1.4 },
-    { x: 120, z: 126, radius: 13, count: 6, offset: 2.2 },
+    { x: 70, z: 68, radius: 19, count: 16, offset: 0.2 },
+    { x: 38, z: 58, radius: 16, count: 9, offset: 1.4 },
+    { x: 118, z: 124, radius: 14, count: 7, offset: 2.2 },
   ], SEA_LEVEL);
   scene.add(rays.group);
 
@@ -237,9 +237,11 @@ export function createRenderer(canvas, world, air, fx) {
   let airMix = 0;
   let lowAir = 0;
   let dip = 0;
-  const waterFog = new THREE.Color('#12626f');
+  const waterFog = new THREE.Color('#0f6f7a');
   const airFog = new THREE.Color('#2a2620');
-  const deepFog = new THREE.Color('#0a3f4a');
+  const deepFog = new THREE.Color('#071a2b');
+  const nearFog = new THREE.Color();
+  const farFog = new THREE.Color();
 
   function updateAtmosphere(elapsed, dt, state) {
     uniforms.uTime.value = elapsed;
@@ -250,14 +252,17 @@ export function createRenderer(canvas, world, air, fx) {
     dip = Math.min(1, headDepth / 18);
     const density = 0.010 + dip * 0.012;
     uniforms.uFogDensity.value = airMix > 0.5 ? 0.012 * (1 - airMix) + 0.004 * airMix : density;
-    const fogColor = airMix > 0 ? new THREE.Color().copy(waterFog).lerp(deepFog, dip).lerp(airFog, airMix) : new THREE.Color().copy(waterFog).lerp(deepFog, dip);
-    uniforms.uFogColor.value.copy(fogColor);
-    scene.fog.color.copy(fogColor);
+    // Teal close to the diver, deep navy out where the reef dissolves.
+    nearFog.copy(waterFog).lerp(airFog, airMix);
+    farFog.copy(deepFog).lerp(airFog, airMix);
+    uniforms.uFogColor.value.copy(nearFog);
+    uniforms.uFogDeep.value.copy(farFog);
+    scene.fog.color.copy(farFog);
     scene.fog.density = airMix > 0.4 ? 0.022 * (1 - airMix) + 0.012 * airMix : 0.018 + dip * 0.014;
-    scene.background.copy(fogColor);
-    renderer.setClearColor(fogColor);
-    hemi.intensity = 2.1 * (1 - airMix * 0.5) + 0.35;
-    sun.intensity = 1.5 * (1 - airMix * 0.4);
+    scene.background.copy(farFog);
+    renderer.setClearColor(farFog);
+    hemi.intensity = 2.0 * (1 - airMix * 0.5) + 0.35;
+    sun.intensity = 1.75 * (1 - airMix * 0.4);
     post.material.uniforms.uAir.value = airMix;
     lowAir = state.air < 0.32 && !state.headInAir ? 1 : Math.max(0, lowAir - dt * 0.8);
     post.material.uniforms.uLowAir.value = lowAir;

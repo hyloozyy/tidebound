@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TIDEBOUND · Deep</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="./theme.css">
 <style>
   /* Both faces are variable woff2 under game/fonts/: Baloo 2 (display) and Inter (text), SIL OFL. */
   @font-face {
@@ -24,18 +25,12 @@
   :root {
     --font-display: 'Baloo 2', ui-rounded, 'Segoe UI', sans-serif;
     --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --cream: #f6ecd6;
-    --cream-dim: #cbbfae;
-    --deep: #061f27;
-    --deep-2: #0b3440;
-    --teal: #7fd0cf;
-    --teal-soft: #a9e6e0;
-    --coral: #e79a8c;
-    --gold: #ffe0a0;
-    --pearl: #eafcff;
-    --ink: #04161c;
-    --glass: rgba(6, 28, 36, 0.62);
-    --line: rgba(246, 236, 214, 0.2);
+    --cream: var(--pearl);
+    --cream-dim: var(--muted);
+    --teal: var(--seaglass);
+    --teal-soft: var(--seaglass);
+    --deep: var(--navy);
+    --deep-2: var(--ocean);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); font-family: var(--font-body); }

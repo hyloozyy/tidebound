@@ -23,7 +23,8 @@ export function createUnderwaterUniforms() {
   return {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.32, 0.86, 0.4).normalize() },
-    uFogColor: { value: new THREE.Color('#12626f') },
+    uFogColor: { value: new THREE.Color('#0f6f7a') },
+    uFogDeep: { value: new THREE.Color('#071a2b') },
     uFogDensity: { value: 0.013 },
     uAirMix: { value: 0 },
     uCaustic: { value: 1 },
@@ -38,6 +39,7 @@ export function createBlockMaterial(atlas, uniforms, options = {}) {
       uTime: uniforms.uTime,
       uSunDir: uniforms.uSunDir,
       uFogColor: uniforms.uFogColor,
+      uFogDeep: uniforms.uFogDeep,
       uFogDensity: uniforms.uFogDensity,
       uAirMix: uniforms.uAirMix,
       uCaustic: uniforms.uCaustic,
@@ -66,6 +68,7 @@ export function createBlockMaterial(atlas, uniforms, options = {}) {
     fragmentShader: `
       uniform sampler2D uMap;
       uniform vec3 uFogColor;
+      uniform vec3 uFogDeep;
       uniform vec3 uSunDir;
       uniform float uTime;
       uniform float uFogDensity;
@@ -94,15 +97,20 @@ export function createBlockMaterial(atlas, uniforms, options = {}) {
         c *= smoothstep(0.15, 0.85, up) * (1.0 - uAirMix) * uCaustic;
         float ambient = 0.82 + 0.18 * up;
         vec3 col = albedo * (lightCol * (ambient + sun * 0.22) + vec3(0.07, 0.09, 0.09));
-        col += albedo * vec3(0.55, 0.95, 0.92) * c * 1.5;
-        col = mix(col, col * vec3(0.76, 0.92, 0.95), depthFade * 0.18);
+        col += albedo * vec3(0.55, 0.98, 0.92) * c * 2.1;
+        // Warm golden sheen on the faces the sun reaches through the surface.
+        float warmHit = pow(max(dot(n, uSunDir), 0.0), 5.0) * (1.0 - uAirMix);
+        col += albedo * vec3(1.0, 0.82, 0.52) * warmHit * 0.34;
+        col = mix(col, col * vec3(0.72, 0.90, 0.96), depthFade * 0.22);
         // Emissive blocks breathe a little and ignore the fog less.
         float pulse = 0.92 + 0.08 * sin(uTime * 2.1 + vWorld.x * 1.7 + vWorld.z);
-        col += vEmit * pulse * 1.15;
+        col += vEmit * pulse * 1.12;
         float dist = length(cameraPosition - vWorld);
         float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         fog = clamp(fog, 0.0, 1.0);
-        col = mix(col, uFogColor, fog);
+        // Depth fog: ocean teal at the diver's shoulder, deep navy out over the reef.
+        vec3 fogCol = mix(uFogColor, uFogDeep, clamp(dist / 58.0, 0.0, 1.0));
+        col = mix(col, fogCol, fog);
         gl_FragColor = vec4(col, tex.a * uOpacity);
       }
     `,
@@ -117,6 +125,7 @@ export function createWaterMaterial(uniforms, surface = false) {
       uTime: uniforms.uTime,
       uSunDir: uniforms.uSunDir,
       uFogColor: uniforms.uFogColor,
+      uFogDeep: uniforms.uFogDeep,
       uFogDensity: uniforms.uFogDensity,
       uAirMix: uniforms.uAirMix,
       uSurface: { value: surface ? 1 : 0 },
@@ -140,6 +149,7 @@ export function createWaterMaterial(uniforms, surface = false) {
       uniform float uSurface;
       uniform vec3 uSunDir;
       uniform vec3 uFogColor;
+      uniform vec3 uFogDeep;
       varying vec3 vWorld;
       varying vec3 vNormal;
       ${CAUSTIC_GLSL}
@@ -164,7 +174,8 @@ export function createWaterMaterial(uniforms, surface = false) {
         if (uSurface > 0.5) alpha = 0.66 + 0.22 * (0.5 + 0.5 * wave);
         float dist = length(cameraPosition - vWorld);
         float fog = 1.0 - exp(-pow(dist * uFogDensity * 0.7, 2.0));
-        col = mix(col, uFogColor, clamp(fog, 0.0, 1.0) * 0.45);
+        vec3 fogCol = mix(uFogColor, uFogDeep, clamp(dist / 58.0, 0.0, 1.0));
+        col = mix(col, fogCol, clamp(fog, 0.0, 1.0) * 0.45);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -228,8 +239,8 @@ export function createGodRays(uniforms, sites, seaLevel) {
         float bands = 0.55 + 0.45 * sin(vUv.x * 11.0 + uTime * 0.4 + uSeed * 3.1);
         float sway = 0.75 + 0.25 * sin(uTime * 0.6 + vUv.y * 4.0 + uSeed);
         float fade = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
-        float a = edge * bands * sway * fade * 0.09;
-        gl_FragColor = vec4(vec3(0.62, 0.92, 0.9), a);
+        float a = edge * bands * sway * fade * 0.17;
+        gl_FragColor = vec4(vec3(0.72, 0.96, 0.88), a);
       }
     `,
   });
