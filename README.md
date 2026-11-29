@@ -5,7 +5,8 @@ seconds**. A pretty house will not save you: walls with a gap, a doorway, a fres
 all of them. What survives is a sealed, tall shelter with a roof and a way up.
 
 Built with three.js (vendored, minified) and no build step: every texture, sound and mesh is generated
-in the browser from code. The game makes no network requests at run time.
+in the browser from code, and the only bundled assets are two OFL fonts (Baloo 2 for display, Inter
+for text) under `game/fonts/`. The game makes no network requests at run time.
 
 ## Play
 
@@ -69,6 +70,7 @@ warm-sand, teal-sea, coral-pink and dark-basalt palette. Sound is synthesized wi
 - `game/src/title-screen.js` — title, pause and end cards.
 - `game/src/audio.js` — generated surf, break/place, pearl chime, tide horn and drowning warnings.
 - `game/src/shot-scenes.js` — deterministic screenshot scenes.
+- `game/fonts/` — Baloo 2 and Inter variable woff2 files with their OFL licenses.
 - `game/vendor/three.module.min.js` — three.js r169 (MIT).
 
 ## Deterministic screenshot scenes
