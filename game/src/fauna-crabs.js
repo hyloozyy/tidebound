@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — crabs — see README
 // Crabs on the sand flats: a flat shell body, two raised claws and eight jointed legs that scuttle
 // sideways. Each crab patrols a small circle of reef, its body rocking and its legs ticking.
 

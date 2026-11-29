@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — audio — see README
 // Every sound is synthesized in the browser with WebAudio: a muffled underwater bed of filtered noise,
 // distant whale-like calls, bubbles, per-material mining and placing, the sealed-room chime, the flood,
 // the deep current's rumble, a heartbeat when the air runs low, and a slow four-note title loop. No

@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — particles — see README
 // Everything that floats: a field of plankton that wraps around the camera, rising bubbles from the
 // vents and the shell house's chimney and the diver's own breath, and short-lived puffs of sand and
 // shell when a block gives way. One tiny shader draws round, soft particles from a single pool.

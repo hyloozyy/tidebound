@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — air pockets — see README
 // The twist, in one file. The whole world is under water, so a cell is wet unless it lies in a pocket
 // the sea cannot reach. A breadth-first flood starts at the ocean's edge (the world walls, and any open
 // column at the surface) and spreads through every non-solid cell below the sea line. Whatever it

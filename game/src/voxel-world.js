@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — voxel world — see README
 // The sunken world as data: one flat block array, the chunk bookkeeping that decides what to remesh,
 // the collision/opacity questions the diver and the mesher ask, and helpers for finding the floor.
 // Water is not stored: the sea fills every non-solid cell below its surface unless air-pockets.js has

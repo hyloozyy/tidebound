@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — biomes — see README
 // The sea floor's regions and their shapes. Seven places, each with its own height and its own top
 // block: warm sand flats, the coral reef around the shell house, the kelp forest, the seagrass meadow,
 // the basalt ridge, the dark trench and a flat wreck shelf. Noise picks the edges so no region is a

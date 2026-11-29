@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — diver — see README
 // The diver: pointer-lock look, a body that swims freely under water and walks with gravity inside a
 // sealed room, a voxel ray for the block under the crosshair, and a shell pick held at the bottom
 // right that swings when you mine or place. Hold the left button to mine: the block cracks in stages

@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — chunk mesher — see README
 // The mesh builder. Each 16×16×64 chunk becomes three geometries: the opaque shell (with per-vertex
 // ambient occlusion baked into its colours and each block's glow in a separate attribute), the
 // transparent sea-glass pass, and the shimmering water faces that line every sealed air pocket. Only

@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — config — see README
 // Every tuning number of TIDEBOUND · Deep in one place: the size of the sunken world, the sea line,
 // how long a breath lasts, how often the deep current hits, and what each thing is worth. One block
 // is the unit of length; the whole world lies under the water.

@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — block registry — see README
 // The block table: the nineteen materials the sea floor is made of, what each one is worth, and how
 // it behaves. Every block has an atlas tile range (2 to 4 hand-painted variants), a hardness for
 // mining, a strength that decides how many deep currents it survives, and flags for glass, glow and

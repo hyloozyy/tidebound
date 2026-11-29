@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — random — see README
 // Seeded chance and noise: one small deterministic random stream for world generation and the
 // lattice value noise (2D for the island's shape, 3D for its caves) built on top of it.
 

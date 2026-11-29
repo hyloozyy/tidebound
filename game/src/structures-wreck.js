@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — wreck — see README
 // A sunken wooden wreck on a flat shelf east of the shell house: a ribbed hull half-buried in sand,
 // its side stove in, a broken mast leaning over the reef, lashed crates and a chest of pearls in the
 // hold. Built from driftwood planks with a few glow-ore lanterns the crew left burning.

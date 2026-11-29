@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — hand-in — see README
 // TIDEBOUND's hand-in (Node 22, standard library only): the game is this directory's game/ folder,
 // plain static files a desktop browser loads offline (game/index.html, its ES modules and the
 // vendored minified three.js, no network request). This program copies game/ and screenshots/ from

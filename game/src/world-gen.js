@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — world gen — see README
 // The seeded sea floor. One 160×160×64 tank of water with a generated floor under it: sand flats,
 // the reef the shell house stands on, a kelp forest, a seagrass meadow, a basalt ridge with arches, a
 // dark trench of glow-ore and vents, and a wreck shelf. Corals, kelp stalks, clams, sea fans and air

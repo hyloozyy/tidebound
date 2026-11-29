@@ -1,3 +1,4 @@
+// TIDEBOUND DEEP — plants — see README
 // The living garden: seagrass blades, kelp fronds, sea fans, anemones and starfish, all painted as
 // small triangle meshes and drawn with instancing. One shader bend sways every plant more at its tip
 // than at its root, each in its own phase, so the whole meadow moves with the swell.
