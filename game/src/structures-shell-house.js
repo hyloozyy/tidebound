@@ -219,26 +219,28 @@ export function buildShellHouse(world) {
   }
 
   // ---- inside the dry room ----
-  // Sponge bed in the back-left corner with a driftwood headboard.
-  for (const bx of [rx0, rx0 + 1]) {
+  // Sponge bed in the back-left corner, with a pearl pillow and a driftwood headboard.
+  for (const bx of [rx0 + 1, rx0 + 2]) {
     for (const bz of [rz0, rz0 + 1]) set(bx, ry0, bz, SPONGE);
   }
-  set(rx0, ry0 + 1, rz0 - 1, DRIFTWOOD);
+  set(rx0 + 1, ry0, rz0, PEARL_BRICK);
   set(rx0 + 1, ry0 + 1, rz0 - 1, DRIFTWOOD);
-  set(rx0 - 1, ry0 + 1, rz0, PEARL_BRICK);
+  set(rx0 + 2, ry0 + 1, rz0 - 1, DRIFTWOOD);
+  set(rx0 + 1, ry0, rz0 + 2, DRIFTWOOD);
+  set(rx0 + 2, ry0, rz0 + 2, DRIFTWOOD);
   // A driftwood shelf on the right wall holding a few shells.
   for (const sz of [rz0 + 1, rz0 + 2, rz0 + 3]) set(rx1, ry0 + 1, sz, DRIFTWOOD);
   set(rx1, ry0 + 2, rz0 + 1, SHELL_PLATE);
   set(rx1, ry0 + 2, rz0 + 2, CLAM);
   set(rx1, ry0 + 2, rz0 + 3, PEARL_BRICK);
   // A lantern-jelly lamp hanging from a short driftwood cord at the ceiling.
-  set(cx + 1, ry1 + 1, cz + 1, DRIFTWOOD);
-  set(cx + 1, ry1, cz + 1, LANTERN_JELLY);
-  // A small woven pearl rug on the floor by the door.
+  set(cx + 1, ry1 + 1, cz, DRIFTWOOD);
+  set(cx + 1, ry1, cz, LANTERN_JELLY);
+  // A small coral rug on the floor by the door.
   for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dz = 0; dz <= 1; dz += 1) set(cx + dx, ry0 - 1, cz + 1 + dz, CORAL_STONE);
-    set(cx + dx, ry0 - 1, cz - 1, PEARL_BRICK);
+    for (let dz = 0; dz <= 1; dz += 1) set(cx + dx, ry0 - 1, cz + dz, CORAL_STONE);
   }
+  for (let dx = -1; dx <= 1; dx += 1) set(cx + dx, ry0 - 1, cz - 1, PEARL_BRICK);
 
   // ---- the bubble chimney at the tip of the cone ----
   const tip = cone[cone.length - 1];
