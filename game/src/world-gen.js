@@ -148,6 +148,45 @@ export function generateWorld(seed) {
   const house = buildShellHouse(worldApi);
   const wreck = buildWreck(worldApi, seed, random);
 
+  // ---- the reef apron around the shell house ----
+  // The region pass leaves a clear margin around the house, which read as one flat pink carpet. Break
+  // it into pale sand, rippled sand bands and gravel, with coral clumps standing proud of it, seagrass
+  // tufts, fans, starfish, shells and a few dark rocks.
+  const bareFloor = new Set([BRAIN_CORAL, CORAL_STONE, SAND, RIPPLED_SAND, GRAVEL]);
+  const fanColors = ['#e07a9e', '#e89a52', '#a87fd0', '#4fc0b4', '#e8c95a'];
+  for (let z = HOUSE.z - 30; z <= HOUSE.z + 30; z += 1) {
+    for (let x = HOUSE.x - 30; x <= HOUSE.x + 30; x += 1) {
+      if (x < 3 || z < 3 || x >= sizeX - 3 || z >= sizeZ - 3) continue;
+      const d = Math.hypot(x - HOUSE.x, (z - HOUSE.z) * 1.1);
+      if (d < 11.5 || d > 30) continue;
+      const h = heights[x + z * sizeX];
+      if (!bareFloor.has(get(x, h, z)) || get(x, h + 1, z) !== AIR) continue;
+      const patch = fbm2(x * 0.16 + 4, z * 0.16 - 9, seed + 907, 2);
+      const grain = noise2(x * 0.5, z * 0.5, seed + 1217);
+      const r = random();
+      if (patch > 0.4) {
+        // A coral clump: one to three blocks tall, topped with brain coral or a branching finger.
+        const tall = 1 + Math.min(2, Math.floor((patch - 0.4) * 10));
+        for (let y = h + 1; y <= h + tall; y += 1) {
+          set(x, y, z, y === h + tall && r < 0.55 ? BRAIN_CORAL : CORAL_STONE);
+        }
+        coralSites.push({ x, y: h + 1, z, biome: BIOME.REEF });
+        if (r > 0.55) plant('fan', x, h + tall + 1, z, pick(random, fanColors), 0.7 + random() * 1.1);
+        else if (r < 0.12) plant('anemone', x, h + tall + 1, z, pick(random, fanColors), 0.6 + random() * 0.7);
+      } else {
+        set(x, h, z, grain > 0.42 ? RIPPLED_SAND : grain < -0.5 ? GRAVEL : SAND);
+        if (r < 0.09) plant('seagrass', x, h + 1, z, pick(random, ['#5f8f5a', '#6e9b62', '#4e7c4c']), 0.7 + random() * 1.3);
+        else if (r > 0.975) plant('starfish', x, h + 1, z, pick(random, ['#e08a6d', '#c96b8a', '#d9a04f']), 1);
+        else if (r > 0.989) {
+          set(x, h + 1, z, CLAM);
+          clams.push({ x, y: h + 1, z });
+        } else if (r > 0.9955) {
+          set(x, h + 1, z, r > 0.998 ? BASALT : GRAVEL);
+        }
+      }
+    }
+  }
+
   // ---- air vents: bubbling columns that refill a diver's breath ----
   const ventSites = [
     [HOUSE.x + 14, HOUSE.z + 15], [HOUSE.x - 16, HOUSE.z + 6], [30, 52], [24, 88],
