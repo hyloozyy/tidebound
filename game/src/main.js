@@ -40,7 +40,14 @@ air.recompute();
 const renderer = createRenderer(canvas, world, air, { lamps: generated.house.lamps });
 const controls = new PlayerDiver(renderer.camera, canvas, world);
 const audio = createAudio();
-const hud = createHud(renderer.atlasCanvas);
+const hud = createHud(renderer.atlasCanvas, {
+  onPause: () => {
+    if (api.mode() !== 'play') return;
+    api.pause();
+    if (document.pointerLockElement) document.exitPointerLock();
+  },
+  onSound: (muted) => audio.setMuted(muted),
+});
 const title = createTitleScreen({
   onPlay: () => api.start(),
   onResume: () => api.resume(),

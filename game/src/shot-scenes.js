@@ -78,6 +78,12 @@ export function stageShot(name, ctx) {
     game.currentRemaining = 26;
     game.air = 0.78;
     game.combo = { text: 'PERFECT PATCH', count: 3, bonus: 120, tone: 'gold' };
+    game.message = {
+      kicker: '+1 PEARL',
+      text: 'Giant clam opened · reef pocket raided',
+      tone: 'good',
+    };
+    game.messageRemaining = 999;
     game.sealedCells = air.count;
     controls.headInWater = true;
     controls.headInAir = false;

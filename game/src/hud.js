@@ -7,6 +7,7 @@ import { BLOCKS, HOTBAR } from './block-registry.js';
 import { tileIcon } from './block-textures.js';
 import { logoMarkup } from './logo.js';
 import { PALETTE, rgba } from './theme.js';
+import { SEA_LEVEL } from './config.js';
 
 const BUBBLES = 12;
 const COMPASS_PX_PER_DEG = 2.6;
@@ -57,7 +58,7 @@ function compassName(heading) {
   return CARDINALS[Math.round(heading / 22.5) % 16];
 }
 
-export function createHud(atlasCanvas) {
+export function createHud(atlasCanvas, actions = {}) {
   const byId = (id) => document.getElementById(id);
 
   const root = byId('hud');
@@ -70,6 +71,9 @@ export function createHud(atlasCanvas) {
   const objList = byId('obj-list');
   const curClock = byId('cur-clock');
   const curFill = byId('cur-fill');
+  const curLabel = byId('cur-label');
+  const curLabelText = byId('cur-label-text');
+  const curCracks = byId('cur-cracks');
   const currentsEl = byId('currents');
   const scoreEl = byId('score');
   const pearlsEl = byId('pearls');
@@ -98,6 +102,73 @@ export function createHud(atlasCanvas) {
   const comboEl = byId('combo');
   const mapCanvas = byId('minimap');
   const mapCtx = mapCanvas.getContext('2d');
+
+  // The dive-team panel: the corporate readout beside the live objectives.
+  const statusScore = byId('status-score');
+  const statusMood = byId('status-mood');
+  const statusDepth = byId('status-depth');
+  const statusPearls = byId('status-pearls');
+  const statusCells = byId('status-cells');
+  const o2Pct = byId('o2-pct');
+  const o2Fill = byId('o2-fill');
+  const hpPct = byId('hp-pct');
+  const hpFill = byId('hp-fill');
+  const shPct = byId('sh-pct');
+  const shFill = byId('sh-fill');
+  const hotbarName = byId('hotbar-name');
+  const coordX = byId('coord-x');
+  const coordY = byId('coord-y');
+  const coordZ = byId('coord-z');
+  const objDone = byId('obj-done');
+  const objTotal = byId('obj-total');
+  const objFill = byId('obj-fill');
+  const bdAir = byId('bd-air');
+  const bdPearl = byId('bd-pearl');
+  const bdCurrent = byId('bd-current');
+  const activityList = byId('activity-list');
+  const btnPause = byId('btn-pause');
+  const btnSound = byId('btn-sound');
+  const btnHelp = byId('btn-help');
+  const helpCard = byId('help-card');
+
+  // The activity feed starts with the kinds of find the reef throws at a diver, then new lines
+  // from the game's messages push in at the top. Only the newest three are kept.
+  const activity = [
+    { text: '<b>Current survived</b> · +100 score', tone: 'gold' },
+    { text: '<b>Block placed</b> · shell plate wall', tone: '' },
+    { text: '<b>Crack patched</b> · room sealed tight', tone: '' },
+  ];
+  let activityKey = '';
+
+  function renderActivity() {
+    const key = activity.map((entry) => entry.text).join('|');
+    if (key === activityKey) return;
+    activityKey = key;
+    activityList.innerHTML = activity
+      .map((entry) => `<li class="${entry.tone}"><span class="dot"></span><span>${entry.text}</span></li>`)
+      .join('');
+  }
+
+  function note(text, tone = '') {
+    if (!text) return;
+    if (activity[0]?.text === text) return;
+    activity.unshift({ text, tone });
+    activity.length = Math.min(activity.length, 3);
+  }
+
+  if (btnPause) btnPause.addEventListener('click', () => actions.onPause?.());
+  if (btnHelp && helpCard) btnHelp.addEventListener('click', () => helpCard.classList.toggle('hidden'));
+  if (btnSound) {
+    let muted = false;
+    btnSound.addEventListener('click', () => {
+      muted = !muted;
+      btnSound.classList.toggle('muted', muted);
+      btnSound.querySelector('use')?.setAttribute('href', muted ? '#i-mute' : '#i-sound');
+      actions.onSound?.(muted);
+    });
+  }
+
+  renderActivity();
 
   const bars = {
     n: { fill: byId('bar-n'), pct: byId('pct-n') },
@@ -329,6 +400,18 @@ export function createHud(atlasCanvas) {
   function update(state) {
     if (state.objectives) renderObjectives(state.objectives);
 
+    if (state.objectives) {
+      const done = state.objectives.filter((o) => o.done).length;
+      const total = state.objectives.length;
+      if (done !== last.done || total !== last.total) {
+        objDone.textContent = String(done);
+        objTotal.textContent = String(total);
+        objFill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+        last.done = done;
+        last.total = total;
+      }
+    }
+
     if (state.dive !== last.dive) {
       objDive.textContent = String(state.dive);
       last.dive = state.dive;
@@ -342,10 +425,14 @@ export function createHud(atlasCanvas) {
     }
 
     const nextClock = clock(state.currentRemaining);
-    if (nextClock !== last.clock) {
+    const soon = state.currentRemaining <= 20;
+    if (nextClock !== last.clock || soon !== last.soon) {
       curClock.textContent = nextClock;
-      curClock.classList.toggle('soon', state.currentRemaining <= 20);
+      curClock.classList.toggle('soon', soon);
+      curLabel.classList.toggle('soon', soon);
+      curLabelText.textContent = soon ? 'DEEP CURRENT INCOMING' : 'DEEP CURRENT IN';
       last.clock = nextClock;
+      last.soon = soon;
     }
     curFill.style.width = `${Math.max(0, Math.min(100, (state.currentRemaining / 120) * 100))}%`;
     curFill.classList.toggle('soon', state.currentRemaining <= 20);
@@ -373,10 +460,64 @@ export function createHud(atlasCanvas) {
       sealed2El.textContent = String(state.sealedCells);
       last.sealed = state.sealedCells;
     }
-    if (state.cracks !== last.cracks) {
-      cracksEl.textContent = String(state.cracks);
-      cracksEl.style.color = state.cracks > 0 ? PALETTE.coral : PALETTE.gold;
-      last.cracks = state.cracks;
+    const cracks = state.cracks ?? 0;
+    if (cracks !== last.cracks) {
+      cracksEl.textContent = String(cracks);
+      cracksEl.style.color = cracks > 0 ? PALETTE.coral : PALETTE.gold;
+      curCracks.textContent = String(cracks);
+      last.cracks = cracks;
+    }
+
+    // ---- the dive-team panel: score, oxygen, hull health and shield, the three readings ----
+    const oxygen = Math.round(Math.max(0, Math.min(1, state.air ?? 0)) * 100);
+    const hull = state.house
+      ? Math.round((state.house.n + state.house.e + state.house.s + state.house.w) / 4)
+      : 100;
+    const health = Math.max(16, 100 - cracks * 6);
+    const statusKey = `${state.score}|${oxygen}|${health}|${hull}|${state.depth}|${state.pearls}|${state.sealedCells}`;
+    if (statusKey !== last.status) {
+      last.status = statusKey;
+      statusScore.textContent = String(state.score).padStart(4, '0');
+      statusDepth.textContent = String(Math.round(state.depth));
+      statusPearls.textContent = String(state.pearls);
+      statusCells.textContent = String(state.sealedCells);
+
+      o2Pct.textContent = `${oxygen}%`;
+      o2Fill.style.width = `${oxygen}%`;
+      o2Fill.classList.toggle('low', oxygen < 30);
+
+      hpPct.textContent = `${health}%`;
+      hpFill.style.width = `${health}%`;
+      hpFill.classList.toggle('low', health < 40);
+
+      shPct.textContent = `${hull}%`;
+      shFill.style.width = `${hull}%`;
+      shFill.classList.toggle('low', hull < 40);
+
+      const mood = oxygen < 30 || health < 40 ? 'CRITICAL' : cracks > 0 ? 'CAUTION' : 'STABLE';
+      statusMood.textContent = mood;
+      statusMood.classList.toggle('warn', mood !== 'STABLE');
+    }
+
+    const breakdownKey = `${state.sealedCells}|${state.pearls}|${state.currents}`;
+    if (breakdownKey !== last.bd) {
+      last.bd = breakdownKey;
+      bdAir.textContent = String(state.sealedCells * 10);
+      bdPearl.textContent = String(state.pearls * 50);
+      bdCurrent.textContent = String(state.currents * 100);
+    }
+
+    if (state.map) {
+      const px = Math.round(state.map.player.x);
+      const pz = Math.round(state.map.player.z);
+      const py = Math.round(SEA_LEVEL - state.depth);
+      const coords = `${px}|${py}|${pz}`;
+      if (coords !== last.coords) {
+        last.coords = coords;
+        coordX.textContent = String(px).padStart(3, '0');
+        coordY.textContent = String(Math.max(0, py)).padStart(2, '0');
+        coordZ.textContent = String(pz).padStart(3, '0');
+      }
     }
 
     if (state.house) {
@@ -437,6 +578,8 @@ export function createHud(atlasCanvas) {
       slots.forEach((entry, index) => {
         entry.slot.classList.toggle('sel', index === state.selected);
       });
+      const picked = BLOCKS[HOTBAR[state.selected]];
+      if (picked && hotbarName) hotbarName.innerHTML = `${picked.name} <span>· equipped</span>`;
       last.selected = state.selected;
     }
 
@@ -488,10 +631,12 @@ export function createHud(atlasCanvas) {
         if (state.message.tone === 'bad') banner.classList.add('bad');
         if (state.message.tone === 'good') banner.classList.add('good');
         banner.classList.add('show');
+        note(`<b>${state.message.kicker}</b> · ${state.message.text}`, state.message.tone);
       } else {
         banner.classList.remove('show');
       }
       last.message = state.message;
+      renderActivity();
     }
   }
 

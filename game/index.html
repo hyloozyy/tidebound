@@ -143,6 +143,9 @@
   .cur-fill.soon { background: linear-gradient(90deg, var(--coral), #ffb28a); }
   .cur-sub { font: 800 8.5px var(--font-body); letter-spacing: 0.2em; color: var(--cream-dim); }
   .cur-sub b { color: var(--gold); font-size: 10px; }
+  .cur-sub em { font-style: normal; color: var(--coral); }
+  .cur-sub em b { color: var(--coral); }
+  .cur-label.soon { color: var(--coral); animation: pulse 1s infinite; }
 
   #minimap-panel { right: 18px; top: 12px; width: 164px; padding: 8px 12px 6px; }
   #minimap { display: block; width: 132px; height: 132px; margin: 5px auto 1px; border-radius: 50%; }
@@ -267,6 +270,103 @@
   .pause-keys { margin-top: 18px; display: flex; gap: 16px; justify-content: center; font: 600 10px var(--font-body); letter-spacing: 0.06em; color: var(--cream-dim); }
   .pause-keys b { color: var(--pearl); }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #061f27; color: #f6ecd6; font: 500 18px/1.5 var(--font-body); letter-spacing: 0.16em; z-index: 9; }
+
+  /* ---------- seven HUD zones: status · hotbar · map · objectives · banner · timer · buttons ---------- */
+  #status-panel { left: 18px; top: 54px; width: 292px; padding: 10px 14px 11px; }
+  .status-head { display: flex; align-items: center; gap: 8px; }
+  .status-badge { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; display: grid; place-items: center; color: var(--seaglass); background: radial-gradient(circle at 35% 30%, rgba(127, 227, 214, 0.28), rgba(15, 111, 122, 0.14)); border: 1px solid rgba(127, 227, 214, 0.4); box-shadow: inset 0 0 12px rgba(127, 227, 214, 0.18); }
+  .status-badge .ico { width: 16px; height: 16px; }
+  .status-id { flex: 1; min-width: 0; }
+  .status-name { font: 800 10px var(--font-body); letter-spacing: 0.035em; color: var(--pearl); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-name i { font-style: normal; color: var(--coral); }
+  .status-tag { margin-top: 2px; font: 700 7.5px var(--font-body); letter-spacing: 0.17em; color: var(--cream-dim); }
+  .status-mood { flex: 0 0 auto; font: 800 7.5px var(--font-body); letter-spacing: 0.13em; color: var(--seaglass); border: 1px solid rgba(127, 227, 214, 0.4); border-radius: 999px; padding: 2px 7px; background: rgba(127, 227, 214, 0.08); }
+  .status-mood.warn { color: var(--coral); border-color: rgba(255, 123, 107, 0.55); background: rgba(255, 123, 107, 0.1); animation: pulse 1.4s infinite; }
+  .status-score { margin-top: 6px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .ss-label { padding-bottom: 6px; font: 800 8px var(--font-body); letter-spacing: 0.24em; color: var(--seaglass); }
+  #status-score { font: 800 34px/1 var(--font-display); letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 0 18px rgba(255, 200, 97, 0.34); }
+  .meter { margin-top: 6px; }
+  .meter-head { display: flex; align-items: center; justify-content: space-between; font: 800 8px var(--font-body); letter-spacing: 0.18em; color: var(--cream-dim); text-transform: uppercase; }
+  .meter-head span { display: flex; align-items: center; gap: 4px; }
+  .meter-head .ico { width: 10px; height: 10px; }
+  .meter-head b { color: var(--pearl); font-size: 9.5px; }
+  .meter-track { height: 7px; margin-top: 3px; border-radius: 99px; background: rgba(4, 20, 30, 0.9); border: 1px solid rgba(127, 227, 214, 0.18); overflow: hidden; }
+  .meter-track i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--seaglass), var(--gold)); transition: width 0.3s; }
+  .meter.o2 .meter-track i { background: linear-gradient(90deg, #4fd6ff, var(--seaglass)); box-shadow: 0 0 10px rgba(127, 227, 214, 0.5); }
+  .meter.hp .meter-track i { background: linear-gradient(90deg, #8be08a, var(--seaglass)); }
+  .meter.sh .meter-track i { background: linear-gradient(90deg, var(--gold), #ffb14e); }
+  .meter-track i.low { background: linear-gradient(90deg, var(--coral), #ff9f8f); box-shadow: 0 0 10px rgba(255, 123, 107, 0.6); }
+  .meter-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .status-foot { display: flex; justify-content: space-between; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(127, 227, 214, 0.16); font: 800 8px var(--font-body); letter-spacing: 0.09em; color: var(--cream-dim); }
+  .status-foot span { display: flex; align-items: center; gap: 3px; }
+  .status-foot .ico { width: 10px; height: 10px; color: var(--seaglass); }
+  .status-foot b { color: var(--pearl); font-size: 10px; }
+
+  #objectives-panel { left: auto; right: 18px; top: 372px; width: 274px; padding: 9px 12px 10px; }
+  #objectives-panel .obj-list { gap: 3px; margin-top: 5px; }
+  #objectives-panel .obj-item { font-size: 10px; gap: 6px; }
+  #objectives-panel .obj-item .tick { width: 14px; height: 14px; }
+  #objectives-panel .obj-item .tick .ico { width: 9px; height: 9px; }
+  #objectives-panel .obj-item .bonus { font-size: 8.5px; padding: 1px 5px; }
+  #objectives-panel .obj-kicker { margin-top: 2px; font-size: 9px; }
+  .obj-track { display: flex; align-items: center; gap: 5px; margin-top: 4px; font: 800 7.5px var(--font-body); letter-spacing: 0.14em; color: var(--cream-dim); }
+  .obj-track b { color: var(--gold); font-size: 9px; }
+  .obj-track .bar { flex: 1; height: 4px; border-radius: 99px; background: rgba(4, 20, 30, 0.9); border: 1px solid rgba(127, 227, 214, 0.16); overflow: hidden; }
+  .obj-track .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--seaglass), var(--gold)); }
+  .score-bd { margin-top: 7px; padding-top: 5px; border-top: 1px solid rgba(127, 227, 214, 0.16); }
+  .bd-head { margin-bottom: 3px; font: 800 7px var(--font-body); letter-spacing: 0.12em; color: var(--seaglass); }
+  .bd-row { display: flex; justify-content: space-between; padding: 1.5px 0; font: 700 9px var(--font-body); letter-spacing: 0.05em; color: var(--cream-dim); }
+  .bd-row b { color: var(--pearl); font-weight: 800; }
+
+  #minimap-panel { right: 18px; top: 50px; width: 172px; padding: 8px 12px 7px; }
+  #minimap-panel .label { justify-content: space-between; }
+  .map-live { font: 800 7px var(--font-body); letter-spacing: 0.16em; color: var(--coral); }
+  #mini-wrap { position: relative; width: 132px; margin: 4px auto 3px; }
+  #minimap { margin: 0; }
+  #mini-north { position: absolute; left: 50%; top: -1px; transform: translateX(-50%); font: 800 8px var(--font-body); letter-spacing: 0.1em; color: var(--gold); line-height: 12px; padding: 0 5px; border-radius: 999px; background: rgba(7, 26, 43, 0.82); border: 1px solid rgba(255, 200, 97, 0.45); }
+  #mini-coords { display: flex; justify-content: center; gap: 9px; margin: 2px 0 3px; font: 800 8px var(--font-body); letter-spacing: 0.08em; color: var(--cream-dim); }
+  #mini-coords b { color: var(--pearl); font-size: 9px; }
+
+  #house-panel { right: 18px; top: 254px; width: 230px; }
+
+  #hud-buttons { position: absolute; right: 18px; top: 12px; display: flex; gap: 6px; pointer-events: auto; }
+  .hud-btn { width: 30px; height: 30px; display: grid; place-items: center; cursor: pointer; color: var(--seaglass); border-radius: 9px; background: linear-gradient(160deg, rgba(15, 111, 122, 0.35), rgba(7, 26, 43, 0.9)); border: 1px solid rgba(127, 227, 214, 0.3); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.16), 0 8px 18px rgba(0, 0, 0, 0.4); transition: color 0.16s, border-color 0.16s, box-shadow 0.16s, transform 0.12s; }
+  .hud-btn:hover { color: var(--gold); border-color: rgba(255, 200, 97, 0.6); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.2), 0 0 18px rgba(255, 200, 97, 0.28); transform: translateY(-1px); }
+  .hud-btn .ico { width: 14px; height: 14px; }
+  .hud-btn.muted { color: var(--coral); }
+  #help-card { right: 194px; top: 12px; width: 200px; padding: 9px 12px 10px; }
+  .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 6px; font: 600 9px var(--font-body); color: var(--cream-dim); }
+  .help-grid span { white-space: nowrap; }
+  .help-grid b { display: inline-block; min-width: 28px; color: var(--pearl); }
+
+  #activity-panel { left: 18px; top: 326px; width: 292px; padding: 9px 12px 10px; }
+  #activity-panel .label { justify-content: space-between; }
+  .log-live { font: 800 7px var(--font-body); letter-spacing: 0.16em; color: var(--coral); animation: pulse 1.6s infinite; }
+  #activity-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  #activity-list li { display: flex; align-items: center; gap: 7px; font: 600 10px var(--font-body); color: var(--cream-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #activity-list li .dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: var(--seaglass); box-shadow: 0 0 7px rgba(127, 227, 214, 0.7); }
+  #activity-list li b { color: var(--pearl); font-weight: 700; }
+  #activity-list li span:not(.dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #activity-list li.gold .dot { background: var(--gold); box-shadow: 0 0 7px rgba(255, 200, 97, 0.7); }
+  #activity-list li.bad .dot { background: var(--coral); box-shadow: 0 0 7px rgba(255, 123, 107, 0.7); }
+
+  #radio-panel { left: 18px; top: 234px; bottom: auto; width: 292px; padding: 8px 12px; }
+
+  #current-panel { top: auto; bottom: 40px; width: 330px; }
+  #banner { top: 12px; }
+  #compass { top: 80px; width: 270px; }
+  #vent-note { top: 134px; bottom: auto; }
+  #decision { bottom: 224px; }
+  #air-wrap { bottom: 150px; }
+  #score-panel { right: 18px; bottom: 40px; width: 270px; }
+
+  #hotbar { left: 16px; bottom: 40px; transform: none; gap: 6px; }
+  .slot { width: 48px; height: 48px; border-radius: 11px; }
+  .slot img { width: 32px; height: 32px; left: 8px; top: 4px; }
+  .slot .key { font-size: 8px; }
+  .slot .count { font-size: 11px; }
+  #hotbar-name { position: absolute; left: 16px; bottom: 100px; padding: 4px 12px; border-radius: 9px; background: linear-gradient(150deg, rgba(7, 26, 43, 0.94), rgba(7, 26, 43, 0.72)); border: 1px solid rgba(255, 200, 97, 0.4); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42); font: 800 8.5px var(--font-body); letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }
+  #hotbar-name span { color: var(--cream-dim); }
 </style>
 </head>
 <body>
@@ -286,6 +386,11 @@
     <symbol id="i-crack" viewBox="0 0 24 24"><path d="M13.5 3l-3.5 6 4.2 2.4-4.6 5.2 2 4.4"/><path d="M9.2 15.2l-3.6 1.6"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.8l2.2 6.2 6.2 2.2-6.2 2.2L12 19.6l-2.2-6.2L3.6 11.2l6.2-2.2z"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.2-4.4-7.2-9.4A4.2 4.2 0 0112 8a4.2 4.2 0 017.2 2.6C19.2 15.6 12 20 12 20z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.4L12 5.5v13L7.4 14.5H4z"/><path d="M15.6 9a4.2 4.2 0 010 6M18.2 6.4a8 8 0 010 11.2"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.4L12 5.5v13L7.4 14.5H4z"/><path d="M15.6 9.6l5 5M20.6 9.6l-5 5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-.9.7-1.6 1.2-1.6 2.4"/><path d="M12 17.2v.2"/></symbol>
   </defs>
 </svg>
 <canvas id="game" aria-label="TIDEBOUND: a first-person voxel dive where sealed rooms fill with air"></canvas>
@@ -294,20 +399,61 @@
 <div id="hud" class="hidden">
   <div id="hud-logo" class="hud-logo"></div>
 
+  <div id="status-panel" class="panel">
+    <div class="status-head">
+      <span class="status-badge"><svg class="ico"><use href="#i-shield"/></svg></span>
+      <div class="status-id">
+        <div class="status-name">DIVER 01 <i>—</i> REEF SURVEYOR</div>
+        <div class="status-tag">SHELL STATION · DIVE LOG LIVE</div>
+      </div>
+      <span class="status-mood" id="status-mood">STABLE</span>
+    </div>
+    <div class="status-score">
+      <span class="ss-label">TOTAL SCORE</span>
+      <div class="big" id="status-score">0000</div>
+    </div>
+    <div class="meter o2">
+      <div class="meter-head"><span><svg class="ico"><use href="#i-air"/></svg>Oxygen</span><b id="o2-pct">100%</b></div>
+      <div class="meter-track"><i id="o2-fill"></i></div>
+    </div>
+    <div class="meter-pair">
+      <div class="meter hp">
+        <div class="meter-head"><span><svg class="ico"><use href="#i-heart"/></svg>Health</span><b id="hp-pct">100%</b></div>
+        <div class="meter-track"><i id="hp-fill"></i></div>
+      </div>
+      <div class="meter sh">
+        <div class="meter-head"><span><svg class="ico"><use href="#i-shield"/></svg>Shield</span><b id="sh-pct">100%</b></div>
+        <div class="meter-track"><i id="sh-fill"></i></div>
+      </div>
+    </div>
+    <div class="status-foot">
+      <span><svg class="ico"><use href="#i-depth"/></svg>DEPTH <b id="status-depth">12</b> M</span>
+      <span><svg class="ico"><use href="#i-pearl"/></svg>PEARL <b id="status-pearls">0</b></span>
+      <span><svg class="ico"><use href="#i-house"/></svg>CELLS <b id="status-cells">0</b></span>
+    </div>
+  </div>
+
   <div id="objectives-panel" class="panel">
     <div class="obj-head">
       <div class="label"><svg class="ico"><use href="#i-target"/></svg>Objectives</div>
       <div class="obj-dive">DIVE <b id="obj-dive">1</b> / 8</div>
     </div>
+    <div class="obj-track"><span>TRACKER</span><b id="obj-done">0</b><span>/</span><b id="obj-total">4</b><i class="bar"><i id="obj-fill"></i></i></div>
     <div class="obj-kicker" id="obj-kicker">THE CURRENT IS COMING</div>
     <ul id="obj-list" class="obj-list"></ul>
+    <div class="score-bd">
+      <div class="bd-head">SCORE BREAKDOWN</div>
+      <div class="bd-row"><span>Air cells ×10</span><b id="bd-air">0</b></div>
+      <div class="bd-row"><span>Pearls ×50</span><b id="bd-pearl">0</b></div>
+      <div class="bd-row"><span>Currents ×100</span><b id="bd-current">0</b></div>
+    </div>
   </div>
 
   <div id="current-panel">
-    <div class="cur-label"><svg class="ico"><use href="#i-wave"/></svg>DEEP CURRENT IN</div>
+    <div class="cur-label" id="cur-label"><svg class="ico"><use href="#i-wave"/></svg><span id="cur-label-text">DEEP CURRENT IN</span></div>
     <div class="cur-clock" id="cur-clock">02:00</div>
     <div class="cur-track"><div class="cur-fill" id="cur-fill"></div></div>
-    <div class="cur-sub">CURRENTS SURVIVED <b id="currents">0</b> / 8</div>
+    <div class="cur-sub">CURRENTS SURVIVED <b id="currents">0</b> / 8 <em>· CRACKS <b id="cur-cracks">0</b></em></div>
   </div>
 
   <div id="compass">
@@ -316,9 +462,32 @@
   </div>
 
   <div id="minimap-panel" class="panel">
-    <div class="label"><svg class="ico"><use href="#i-map"/></svg>Reef map</div>
-    <canvas id="minimap" width="132" height="132"></canvas>
+    <div class="label"><span><svg class="ico"><use href="#i-map"/></svg>Reef map</span><span class="map-live">LIVE</span></div>
+    <div id="mini-wrap">
+      <canvas id="minimap" width="132" height="132"></canvas>
+      <span id="mini-north">N</span>
+    </div>
+    <div id="mini-coords">
+      <span>X <b id="coord-x">80</b></span>
+      <span>Y <b id="coord-y">39</b></span>
+      <span>Z <b id="coord-z">78</b></span>
+    </div>
     <div id="mini-foot"><span id="depth">12</span> M BELOW · <span id="compass-read-small">NNW</span></div>
+  </div>
+
+  <div id="hud-buttons">
+    <button class="hud-btn" id="btn-pause" type="button" aria-label="Pause" title="Pause · Esc"><svg class="ico"><use href="#i-pause"/></svg></button>
+    <button class="hud-btn" id="btn-sound" type="button" aria-label="Toggle sound" title="Sound on / off"><svg class="ico"><use href="#i-sound"/></svg></button>
+    <button class="hud-btn" id="btn-help" type="button" aria-label="Controls" title="Controls · WASD"><svg class="ico"><use href="#i-help"/></svg></button>
+  </div>
+
+  <div id="help-card" class="panel hidden">
+    <div class="label"><svg class="ico"><use href="#i-help"/></svg>Diver controls</div>
+    <div class="help-grid">
+      <span><b>WASD</b> swim</span><span><b>Mouse</b> look</span>
+      <span><b>LMB</b> mine</span><span><b>RMB</b> place</span>
+      <span><b>1–8</b> blocks</span><span><b>Esc</b> pause</span>
+    </div>
   </div>
 
   <div id="house-panel" class="panel">
@@ -333,6 +502,11 @@
       </div>
     </div>
     <div class="house-foot"><span><svg class="ico"><use href="#i-crack"/></svg>CRACKS <b id="cracks">0</b></span><span><svg class="ico"><use href="#i-air"/></svg>AIR <b id="sealed">0</b></span></div>
+  </div>
+
+  <div id="activity-panel" class="panel">
+    <div class="label"><span><svg class="ico"><use href="#i-radio"/></svg>Activity log</span><span class="log-live">REC</span></div>
+    <ul id="activity-list"></ul>
   </div>
 
   <div id="radio-panel" class="panel">
@@ -366,6 +540,7 @@
     <div id="air-note">AIR POCKET · BREATHING</div>
   </div>
   <div id="vent-note">AIR VENT · BREATH REFILLING</div>
+  <div id="hotbar-name">Shell Plate <span>· equipped</span></div>
   <div id="hotbar"></div>
   <div id="banner"><div class="pill"><span class="badge"><svg class="ico"><use href="#i-wave"/></svg></span><span class="copy"><span class="kicker"></span><span class="line"></span></span></div></div>
 
