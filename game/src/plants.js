@@ -80,6 +80,45 @@ function anemoneGeometry() {
   return bladeGeometry(8, 0.55, 0.055, 0.34);
 }
 
+/** A cluster of open coral tubes: short tapered pipes, each a ring of five quads. */
+function tubeGeometry() {
+  const positions = [];
+  const indices = [];
+  const tubes = 4;
+  let first = 0;
+
+  for (let t = 0; t < tubes; t += 1) {
+    const heading = (t / tubes) * Math.PI * 2 + 0.4;
+    const radius = 0.11 + (t % 2) * 0.05;
+    const height = 0.7 + (t % 3) * 0.26;
+    const cx = Math.cos(heading) * 0.2;
+    const cz = Math.sin(heading) * 0.2;
+    const sides = 5;
+
+    for (let s = 0; s < sides; s += 1) {
+      const angle = (s / sides) * Math.PI * 2;
+      const nx = Math.cos(angle);
+      const nz = Math.sin(angle);
+      positions.push(cx + nx * radius, 0.04, cz + nz * radius);
+      positions.push(cx + nx * radius * 0.82, height, cz + nz * radius * 0.82);
+    }
+
+    for (let s = 0; s < sides; s += 1) {
+      const a = first + s * 2;
+      const b = first + ((s + 1) % sides) * 2;
+      indices.push(a, b, b + 1, a, b + 1, a + 1);
+    }
+
+    first += sides * 2;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** A starfish: ten rim points alternating long and short around a raised centre. */
 function starfishGeometry() {
   const positions = [0, 0.01, 0];
@@ -109,6 +148,7 @@ const TYPES = {
   kelpfrond: { geometry: () => bladeGeometry(3, 2.4, 0.13, 0.9), sway: 0.24 },
   fan: { geometry: fanGeometry, sway: 0.16 },
   anemone: { geometry: anemoneGeometry, sway: 0.08 },
+  tube: { geometry: tubeGeometry, sway: 0.045 },
   starfish: { geometry: starfishGeometry, sway: 0 },
 };
 

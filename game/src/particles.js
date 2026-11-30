@@ -43,8 +43,8 @@ function particleMaterial() {
   });
 }
 
-const PLANKTON_COUNT = 800;
-const POOL_SIZE = 420;
+const PLANKTON_COUNT = 1500;
+const POOL_SIZE = 640;
 
 // A particle is free, a bubble, or a grain of sand.
 const FREE = 0;
@@ -63,12 +63,13 @@ export function createParticles(scene, vents, chimney, world) {
 
   for (let i = 0; i < PLANKTON_COUNT; i += 1) {
     const at = i * 3;
-    offsets[at] = (random() - 0.5) * 46;
-    offsets[at + 1] = (random() - 0.5) * 32;
-    offsets[at + 2] = (random() - 0.5) * 46;
+    offsets[at] = (random() - 0.5) * 50;
+    offsets[at + 1] = (random() - 0.5) * 34;
+    offsets[at + 2] = (random() - 0.5) * 50;
 
-    hazeSize[i] = 0.35 + random() * 0.9;
-    hazeAlpha[i] = 0.06 + random() * 0.18;
+    // A wide spread of sizes: a few near specks read sharp, the rest blur into haze.
+    hazeSize[i] = 0.3 + random() * random() * 2.1;
+    hazeAlpha[i] = 0.07 + random() * 0.24;
 
     // One in five specks is a warm one, the rest cool, so the haze is not uniform.
     const warm = random() > 0.8;
@@ -147,10 +148,10 @@ export function createParticles(scene, vents, chimney, world) {
         y + random() * 0.4,
         z + (random() - 0.5) * 0.5,
         (random() - 0.5) * 0.15,
-        1.1 + random() * 1.1,
+        1.1 + random() * 1.35,
         (random() - 0.5) * 0.15,
-        3 + random() * 3,
-        1.1 + random() * 1.8,
+        3.4 + random() * 3.4,
+        1.2 + random() * 2.3,
         0.72, 0.95, 0.95,
       );
     }
@@ -185,16 +186,17 @@ export function createParticles(scene, vents, chimney, world) {
 
     for (let i = 0; i < PLANKTON_COUNT; i += 1) {
       const at = i * 3;
-      offsets[at] += Math.sin(elapsed * 0.3 + i) * dt * 0.06;
-      offsets[at + 1] += Math.cos(elapsed * 0.22 + i * 0.7) * dt * 0.04;
-      offsets[at + 2] += Math.sin(elapsed * 0.26 + i * 1.3) * dt * 0.06;
+      offsets[at] += Math.sin(elapsed * 0.3 + i) * dt * 0.09;
+      // Marine snow sinks slowly while the swell pushes it sideways.
+      offsets[at + 1] += Math.cos(elapsed * 0.22 + i * 0.7) * dt * 0.04 - dt * (0.05 + (i % 7) * 0.012);
+      offsets[at + 2] += Math.sin(elapsed * 0.26 + i * 1.3) * dt * 0.09;
 
-      if (offsets[at] > 23) offsets[at] -= 46;
-      else if (offsets[at] < -23) offsets[at] += 46;
-      if (offsets[at + 1] > 16) offsets[at + 1] -= 32;
-      else if (offsets[at + 1] < -16) offsets[at + 1] += 32;
-      if (offsets[at + 2] > 23) offsets[at + 2] -= 46;
-      else if (offsets[at + 2] < -23) offsets[at + 2] += 46;
+      if (offsets[at] > 25) offsets[at] -= 50;
+      else if (offsets[at] < -25) offsets[at] += 50;
+      if (offsets[at + 1] > 17) offsets[at + 1] -= 34;
+      else if (offsets[at + 1] < -17) offsets[at + 1] += 34;
+      if (offsets[at + 2] > 25) offsets[at + 2] -= 50;
+      else if (offsets[at + 2] < -25) offsets[at + 2] += 50;
 
       hazePos[at] = camX + offsets[at];
       hazePos[at + 1] = camY + offsets[at + 1];
@@ -208,19 +210,19 @@ export function createParticles(scene, vents, chimney, world) {
       ventClock = 0;
       for (const vent of vents) {
         const near = Math.abs(vent.x - camX) < 40 && Math.abs(vent.z - camZ) < 40;
-        if (near) bubbleStream(vent.x, vent.y + 0.3, vent.z, 1);
+        if (near) bubbleStream(vent.x, vent.y + 0.3, vent.z, 2);
       }
       if (Math.abs(chimneyPoint.x - camX) < 40) {
-        bubbleStream(chimneyPoint.x, chimneyPoint.y, chimneyPoint.z, 1);
+        bubbleStream(chimneyPoint.x, chimneyPoint.y, chimneyPoint.z, 2);
       }
     }
 
     // The diver breathes out a couple of bubbles every second and a half.
     if (player && player.headInWater) {
       breathClock += dt;
-      if (breathClock > 1.4) {
+      if (breathClock > 1.2) {
         breathClock = 0;
-        bubbleStream(player.x, player.y, player.z, 2);
+        bubbleStream(player.x, player.y, player.z, 3);
       }
     }
 

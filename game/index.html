@@ -339,7 +339,7 @@
   .help-grid span { white-space: nowrap; }
   .help-grid b { display: inline-block; min-width: 28px; color: var(--pearl); }
 
-  #activity-panel { left: 18px; top: 326px; width: 292px; padding: 9px 12px 10px; }
+  #activity-panel { left: 18px; top: 326px; width: 292px; padding: 8px 12px 8px; }
   #activity-panel .label { justify-content: space-between; }
   .log-live { font: 800 7px var(--font-body); letter-spacing: 0.16em; color: var(--coral); animation: pulse 1.6s infinite; }
   #activity-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
@@ -367,6 +367,94 @@
   .slot .count { font-size: 11px; }
   #hotbar-name { position: absolute; left: 16px; bottom: 100px; padding: 4px 12px; border-radius: 9px; background: linear-gradient(150deg, rgba(7, 26, 43, 0.94), rgba(7, 26, 43, 0.72)); border: 1px solid rgba(255, 200, 97, 0.4); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42); font: 800 8.5px var(--font-body); letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }
   #hotbar-name span { color: var(--cream-dim); }
+
+  /* ---------- round two: type system, dive stats, reef condition, big compass, hints, toasts ---------- */
+  #status-score, #score, .cur-clock, #nav-deg, #obj-dive, .bd-row b, .score-rows b,
+  .meter-head b, .house-foot b, .stat-val, .cond b, .hint-time, #end-score, #end-currents,
+  #end-pearls, #end-sealed, #constat-temp { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+
+  #status-score, #score, #nav-deg { background: linear-gradient(178deg, #fff8e6 0%, var(--gold) 46%, #e8a53c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #status-score { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4)) drop-shadow(0 8px 18px rgba(255, 200, 97, 0.24)); }
+  #score { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4)) drop-shadow(0 8px 18px rgba(255, 200, 97, 0.22)); }
+
+  .status-name { letter-spacing: 0.09em; }
+  .status-tag { letter-spacing: 0.2em; }
+  .label { letter-spacing: 0.26em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+  .obj-item .txt { letter-spacing: 0.055em; }
+  #activity-list li { letter-spacing: 0.045em; }
+  .radio-line { letter-spacing: 0.035em; }
+  #banner .line { letter-spacing: 0.035em; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7), 0 0 22px rgba(255, 200, 97, 0.16); }
+
+  /* dive stats, under the activity log */
+  #stats-panel { left: 18px; top: 416px; width: 292px; padding: 7px 12px 8px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin-top: 5px; }
+  .stat-cell { display: flex; align-items: center; gap: 6px; padding: 3px 7px 2px; border-radius: 8px; background: rgba(127, 227, 214, 0.055); border: 1px solid rgba(127, 227, 214, 0.14); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.06); }
+  .stat-cell .ico { width: 13px; height: 13px; color: var(--seaglass); flex: 0 0 auto; opacity: 0.9; }
+  .stat-cell > div { min-width: 0; }
+  .stat-val { display: block; font: 800 12.5px/1.05 var(--font-display); letter-spacing: 0.03em; color: var(--pearl); }
+  .stat-val small { font: 700 7.5px var(--font-body); letter-spacing: 0.08em; color: var(--cream-dim); margin-left: 1px; }
+  .stat-key { display: block; font: 800 6.5px/1.4 var(--font-body); letter-spacing: 0.14em; color: var(--cream-dim); text-transform: uppercase; white-space: nowrap; }
+
+  /* reef condition, under the stats */
+  #condition-panel { left: 18px; top: 521px; width: 292px; padding: 7px 12px 8px; }
+  .cond-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 5px; }
+  .cond { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 3px 0 2px; border-bottom: 1px dotted rgba(127, 227, 214, 0.16); font: 800 7px var(--font-body); letter-spacing: 0.14em; color: var(--cream-dim); text-transform: uppercase; }
+  .cond:last-child, .cond:nth-last-child(2) { border-bottom: 0; }
+  .cond b { font: 800 9.5px var(--font-body); letter-spacing: 0.05em; color: var(--pearl); }
+  .cond b.good { color: var(--seaglass); }
+  .cond b.warn { color: var(--gold); }
+  .cond b.bad { color: var(--coral); text-shadow: 0 0 10px rgba(255, 123, 107, 0.5); }
+  .cond b .ico { width: 9px; height: 9px; vertical-align: -1px; }
+
+  /* the big compass at the top centre: a printed card, a needle and the heading in digits */
+  #compass { top: 74px; width: 324px; display: flex; align-items: center; gap: 13px; padding: 6px 15px 6px 9px; text-align: left; }
+  .cmp-rose { position: relative; width: 82px; height: 82px; flex: 0 0 auto; filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.4)); }
+  #compass-rose { display: block; width: 82px; height: 82px; }
+  .cmp-needle { position: absolute; inset: 0; transform-origin: 50% 50%; transition: transform 0.14s linear; }
+  .cmp-needle .n { position: absolute; left: 50%; top: 3px; width: 0; height: 0; transform: translateX(-50%); border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 30px solid var(--gold); filter: drop-shadow(0 0 6px rgba(255, 200, 97, 0.7)); }
+  .cmp-needle .s { position: absolute; left: 50%; bottom: 3px; width: 0; height: 0; transform: translateX(-50%); border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 22px solid rgba(255, 123, 107, 0.75); }
+  .cmp-hub { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--pearl); border: 1px solid rgba(7, 26, 43, 0.8); box-shadow: 0 0 8px rgba(246, 234, 216, 0.6); }
+  .cmp-main { flex: 1; min-width: 0; }
+  .cmp-kicker { font: 800 7px var(--font-body); letter-spacing: 0.26em; color: var(--seaglass); text-transform: uppercase; }
+  .cmp-head { display: flex; align-items: baseline; gap: 5px; margin-top: -3px; }
+  #nav-deg { font: 800 30px/1 var(--font-display); letter-spacing: 0.01em; }
+  .cmp-head .deg { font: 800 15px var(--font-display); color: var(--gold); opacity: 0.75; }
+  #nav-card { font: 800 10px var(--font-body); font-style: normal; letter-spacing: 0.16em; color: var(--coral); border: 1px solid rgba(255, 123, 107, 0.45); border-radius: 6px; padding: 1px 5px; background: rgba(255, 123, 107, 0.12); margin-left: 3px; align-self: center; }
+  #compass-window { height: 20px; border-bottom: 1px solid rgba(246, 236, 214, 0.2); }
+  #compass-ribbon { height: 20px; }
+  #compass-ribbon .mark { height: 5px; }
+  #compass-ribbon .mark.major { height: 9px; }
+  #compass-ribbon .letter { top: 7px; font-size: 9px; letter-spacing: 0.08em; }
+  #compass-ribbon .letter.cardinal { font-size: 10px; }
+  #compass-needle { border-bottom-width: 6px; }
+  #compass-read { margin-top: 4px; font-size: 8px; letter-spacing: 0.2em; display: flex; justify-content: space-between; }
+  #compass-read .read-alt { color: var(--seaglass); opacity: 0.75; }
+
+  /* quick hints, bottom right of the timer */
+  #hint-panel { right: 300px; bottom: 40px; width: 172px; padding: 7px 11px 8px; }
+  .hint-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; font: 700 8px var(--font-body); letter-spacing: 0.08em; color: var(--cream-dim); white-space: nowrap; }
+  .hint-row b { font: 800 7px var(--font-body); letter-spacing: 0.06em; color: var(--gold); border: 1px solid rgba(255, 200, 97, 0.38); border-radius: 5px; padding: 1px 5px; background: rgba(255, 200, 97, 0.1); }
+
+  /* toasts: the same news as the banner, stacked and readable for a few seconds */
+  #toasts { position: absolute; left: 50%; top: 172px; transform: translateX(-50%); width: 344px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .toast { display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 6px; border-radius: 999px; background: linear-gradient(150deg, rgba(15, 111, 122, 0.5), rgba(7, 26, 43, 0.94) 62%); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(246, 234, 216, 0.16), 0 10px 24px rgba(0, 0, 0, 0.44); backdrop-filter: blur(6px); animation: toast-in 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+  .toast .t-ico { width: 20px; height: 20px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; color: var(--seaglass); background: rgba(127, 227, 214, 0.14); border: 1px solid rgba(127, 227, 214, 0.34); }
+  .toast .t-ico .ico { width: 11px; height: 11px; }
+  .toast .t-kick { display: block; font: 800 6.5px var(--font-body); letter-spacing: 0.22em; color: var(--seaglass); }
+  .toast .t-text { display: block; font: 700 10px var(--font-body); letter-spacing: 0.045em; color: var(--pearl); white-space: nowrap; }
+  .toast.good .t-kick { color: var(--gold); }
+  .toast.good .t-ico { color: var(--gold); border-color: rgba(255, 200, 97, 0.5); background: rgba(255, 200, 97, 0.14); }
+  .toast.bad { border-color: rgba(255, 123, 107, 0.45); }
+  .toast.bad .t-kick { color: var(--coral); }
+  .toast.bad .t-ico { color: var(--coral); border-color: rgba(255, 123, 107, 0.5); background: rgba(255, 123, 107, 0.14); }
+  .toast.out { animation: toast-out 0.3s ease-in forwards; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(-9px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+
+  #combo { top: 40%; }
+
+  #end-screen.won h2, #end-screen.lost h2 { background: linear-gradient(178deg, #fff8e6 0%, var(--gold) 48%, #e8a53c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 22px rgba(0, 0, 0, 0.55)); }
+  #end-screen.lost h2 { background: linear-gradient(178deg, #ffe6de 0%, var(--coral) 52%, #c9493c 100%); -webkit-background-clip: text; background-clip: text; }
 </style>
 </head>
 <body>
@@ -391,6 +479,13 @@
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.4L12 5.5v13L7.4 14.5H4z"/><path d="M15.6 9a4.2 4.2 0 010 6M18.2 6.4a8 8 0 010 11.2"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.4L12 5.5v13L7.4 14.5H4z"/><path d="M15.6 9.6l5 5M20.6 9.6l-5 5"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-.9.7-1.6 1.2-1.6 2.4"/><path d="M12 17.2v.2"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4.5 19.5L15 9"/><path d="M8.6 4.2c3.6-1.4 8 .2 10.2 3.2-3.2-1.2-6.6-.6-9.1 1.2z"/><path d="M15 9l2.6 2.6"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3.2l7.4 4.3v9L12 20.8l-7.4-4.3v-9z"/><path d="M4.6 7.5L12 11.8l7.4-4.3M12 11.8v9"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18h6.6a3.2 3.2 0 000-6.4h-5.6a3.2 3.2 0 010-6.4h6.6" stroke-dasharray="3 2.4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.4 12S6 6.2 12 6.2 21.6 12 21.6 12 18 17.8 12 17.8 2.4 12 2.4 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.4V5.4a2 2 0 10-4 0v9a4 4 0 104 0z"/><path d="M12 9.4v6.4"/></symbol>
+    <symbol id="i-coral" viewBox="0 0 24 24"><path d="M12 20.5V9"/><path d="M12 13.4l-4-2.6V7"/><path d="M12 11l4.4-2.8V5.4"/><path d="M8 20.5h8"/></symbol>
+    <symbol id="i-clock2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.2v5.2l3.2 2"/></symbol>
   </defs>
 </svg>
 <canvas id="game" aria-label="TIDEBOUND: a first-person voxel dive where sealed rooms fill with air"></canvas>
@@ -456,9 +551,18 @@
     <div class="cur-sub">CURRENTS SURVIVED <b id="currents">0</b> / 8 <em>· CRACKS <b id="cur-cracks">0</b></em></div>
   </div>
 
-  <div id="compass">
-    <div id="compass-window"><div id="compass-ribbon"></div><div id="compass-needle"></div></div>
-    <div id="compass-read">SEA FLOOR</div>
+  <div id="compass" class="panel">
+    <div class="cmp-rose">
+      <canvas id="compass-rose" width="164" height="164"></canvas>
+      <div class="cmp-needle" id="compass-needle-rot"><i class="n"></i><i class="s"></i></div>
+      <div class="cmp-hub"></div>
+    </div>
+    <div class="cmp-main">
+      <div class="cmp-kicker">Heading · true north</div>
+      <div class="cmp-head"><b id="nav-deg">000</b><span class="deg">°</span><i id="nav-card">N</i></div>
+      <div id="compass-window"><div id="compass-ribbon"></div></div>
+      <div id="compass-read"><span id="compass-read-txt">N 000°</span><span class="read-alt" id="compass-band">0–10 M</span></div>
+    </div>
   </div>
 
   <div id="minimap-panel" class="panel">
@@ -509,6 +613,26 @@
     <ul id="activity-list"></ul>
   </div>
 
+  <div id="stats-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-pick"/></svg>Dive stats</div>
+    <div class="stat-grid">
+      <div class="stat-cell"><svg class="ico"><use href="#i-pick"/></svg><div><span class="stat-val" id="stat-mined">0</span><span class="stat-key">Blocks mined</span></div></div>
+      <div class="stat-cell"><svg class="ico"><use href="#i-cube"/></svg><div><span class="stat-val" id="stat-placed">0</span><span class="stat-key">Blocks placed</span></div></div>
+      <div class="stat-cell"><svg class="ico"><use href="#i-route"/></svg><div><span class="stat-val" id="stat-distance">0<small>M</small></span><span class="stat-key">Distance dived</span></div></div>
+      <div class="stat-cell"><svg class="ico"><use href="#i-clock2"/></svg><div><span class="stat-val" id="stat-time">00:00</span><span class="stat-key">Time underwater</span></div></div>
+    </div>
+  </div>
+
+  <div id="condition-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-wave"/></svg>Reef condition</div>
+    <div class="cond-grid">
+      <div class="cond"><span>Reef</span><b id="cond-reef" class="good">THRIVING</b></div>
+      <div class="cond"><span>Visibility</span><b id="cond-vis">28 M</b></div>
+      <div class="cond"><span>Water</span><b id="cond-temp">21°C</b></div>
+      <div class="cond"><span>Current</span><b id="cond-current">N · 0.3 KN</b></div>
+    </div>
+  </div>
+
   <div id="radio-panel" class="panel">
     <div class="portrait" id="radio-portrait"></div>
     <div class="radio-copy">
@@ -533,6 +657,15 @@
       <span><svg class="ico"><use href="#i-house"/></svg>AIR <b id="sealed-2">0</b></span>
     </div>
   </div>
+
+  <div id="hint-panel" class="panel">
+    <div class="label"><svg class="ico"><use href="#i-help"/></svg>Diver tips</div>
+    <div class="hint-row"><b>SHIFT</b> keep diving</div>
+    <div class="hint-row"><b>HOLD LMB</b> crack &amp; mine</div>
+    <div class="hint-row"><b>RMB</b> place a block</div>
+  </div>
+
+  <div id="toasts"></div>
 
   <div id="air-wrap">
     <div class="label"><svg class="ico"><use href="#i-air"/></svg>Breath</div>

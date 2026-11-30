@@ -85,6 +85,10 @@ export function createGame({
     combo: null,
     comboRemaining: 0,
     patchStreak: 0,
+    // Counters for the dive log only: they never feed back into the rules.
+    blocksMined: 0,
+    blocksPlaced: 0,
+    distance: 0,
   };
 
   try {
@@ -170,6 +174,7 @@ export function createGame({
 
       const block = BLOCKS[id];
       world.set(x, y, z, AIR, true);
+      game.blocksMined += 1;
       game.cracks.delete(crackKey(x, y, z));
       particles.puff(x + 0.5, y + 0.5, z + 0.5, dustOf(id), 14);
 
@@ -206,6 +211,7 @@ export function createGame({
     }
 
     world.set(nx, ny, nz, id, true);
+    game.blocksPlaced += 1;
     game.cracks.delete(crackKey(nx, ny, nz));
     audio.placeBlock(id);
     particles.puff(nx + 0.5, ny + 0.5, nz + 0.5, dustOf(id), 5);
@@ -360,12 +366,31 @@ export function createGame({
   }
 
   const ventList = vents ?? [];
+  // Last eye position, for the swim distance the dive log keeps.
+  let trackX = null;
+  let trackY = 0;
+  let trackZ = 0;
 
   function update(dt) {
     if (game.mode !== MODE_PLAY) return;
 
     game.elapsed += dt;
     controls.update(dt, (x, y, z) => air.isWater(x, y, z), (x, y, z) => air.isAir(x, y, z));
+
+    if (trackX === null) {
+      trackX = controls.position.x;
+      trackY = controls.position.y;
+      trackZ = controls.position.z;
+    } else {
+      game.distance += Math.hypot(
+        controls.position.x - trackX,
+        controls.position.y - trackY,
+        controls.position.z - trackZ,
+      );
+      trackX = controls.position.x;
+      trackY = controls.position.y;
+      trackZ = controls.position.z;
+    }
 
     for (const edit of controls.consumeEdits()) applyEdit(edit);
     game.mining = controls.updateMining(dt);
@@ -602,6 +627,10 @@ export function createGame({
       treasures: game.treasures,
       sealedCells: game.sealedCells,
       depth: Math.max(0, Math.round(SEA_LEVEL - controls.position.y)),
+      blocksMined: game.blocksMined,
+      blocksPlaced: game.blocksPlaced,
+      distance: game.distance,
+      elapsed: game.elapsed,
       compass,
       selected: controls.selected,
       inventory: game.inventory,

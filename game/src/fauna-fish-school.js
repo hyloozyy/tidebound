@@ -87,6 +87,8 @@ const SCHOOL_COLORS = [
   [0.94, 0.78, 0.45],
   [0.55, 0.78, 0.7],
   [0.86, 0.62, 0.7],
+  [0.72, 0.64, 0.94],
+  [0.9, 0.89, 0.82],
 ];
 
 const SCHOOLS = [
@@ -124,8 +126,11 @@ export function createFishSchools(scene, world, seed) {
         phase: Math.random() * Math.PI * 2,
       });
 
-      const colour = SCHOOL_COLORS[(i + schoolIndex) % SCHOOL_COLORS.length];
-      tint.setRGB(colour[0], colour[1], colour[2]);
+      // Each fish keeps its school's family of colour but takes its own shade, and the
+      // schools mix in a few brighter individuals so no shoal reads as one flat colour.
+      const colour = SCHOOL_COLORS[(i * 3 + schoolIndex * 2) % SCHOOL_COLORS.length];
+      const shade = 0.82 + ((i * 37) % 23) / 23 * 0.34;
+      tint.setRGB(colour[0] * shade, colour[1] * shade, colour[2] * shade);
       mesh.setColorAt(i, tint);
     }
 
@@ -270,7 +275,8 @@ export function createFishSchools(scene, world, seed) {
         euler.set(pitch, yaw, Math.sin(elapsed * 5 + self.phase) * 0.16, 'YXZ');
         quaternion.setFromEuler(euler);
 
-        scale.setScalar(0.45 + (i % 4) * 0.05);
+        // Small fry and a few big cruisers in the same shoal.
+        scale.setScalar(0.34 + (i % 3) * 0.06 + ((i * 11) % 17) / 17 * 0.44);
         matrix.compose(self.pos, quaternion, scale);
         school.mesh.setMatrixAt(i, matrix);
       }

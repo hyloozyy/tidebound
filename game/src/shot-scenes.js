@@ -26,6 +26,20 @@ function hudState(ctx) {
   ctx.hud.update(ctx.api.hudState());
 }
 
+/** The dive log's totals for a poster: these are display counters, not rules. */
+function poseLog(ctx, mined, placed, distance, seconds) {
+  const { game } = ctx;
+  game.blocksMined = mined;
+  game.blocksPlaced = placed;
+  game.distance = distance;
+  game.elapsed = seconds;
+}
+
+/** A couple of earlier toasts under the live one, so the stack reads as a session in progress. */
+function poseToasts(ctx, entries) {
+  for (const [kicker, text, tone] of entries) ctx.hud.toast(kicker, text, tone, true);
+}
+
 /** Break the outside of the shell and let a little water in, without flooding the room behind it. */
 function crackTheShell(ctx, wanted) {
   const { world, game, house } = ctx;
@@ -77,6 +91,7 @@ export function stageShot(name, ctx) {
     game.pearls = 7;
     game.currentRemaining = 26;
     game.air = 0.78;
+    poseLog(ctx, 132, 48, 412, 538);
     game.combo = { text: 'PERFECT PATCH', count: 3, bonus: 120, tone: 'gold' };
     game.message = {
       kicker: '+1 PEARL',
@@ -87,6 +102,10 @@ export function stageShot(name, ctx) {
     game.sealedCells = air.count;
     controls.headInWater = true;
     controls.headInAir = false;
+    poseToasts(ctx, [
+      ['DEEP CURRENT', 'Survived round 3 · +100 score', 'good'],
+      ['SHELL HOUSE', 'All four walls above 92% · holding', 'normal'],
+    ]);
     hudState(ctx);
   } else if (name === 'air' || name === 'sealed') {
     game.mode = 'paused';
@@ -107,6 +126,7 @@ export function stageShot(name, ctx) {
     game.pearls = 9;
     game.currentRemaining = 38;
     game.air = 0.92;
+    poseLog(ctx, 168, 64, 529, 712);
     game.sealedCells = air.count;
     game.message = {
       kicker: 'ROOM SEALED',
@@ -114,6 +134,10 @@ export function stageShot(name, ctx) {
       tone: 'good',
     };
     game.messageRemaining = 999;
+    poseToasts(ctx, [
+      ['SHELL PLATE', 'Four walls patched · 64 placed', 'normal'],
+      ['PEARL', 'A pearl in a giant clam · +50', 'good'],
+    ]);
     hudState(ctx);
   } else if (name === 'danger' || name === 'current') {
     game.mode = 'paused';
@@ -128,6 +152,7 @@ export function stageShot(name, ctx) {
     game.pearls = 9;
     game.currentRemaining = 3;
     game.air = 0.19;
+    poseLog(ctx, 204, 71, 684, 846);
     game.sealedCells = air.count;
     game.message = {
       kicker: 'DEEP CURRENT!',
@@ -135,10 +160,47 @@ export function stageShot(name, ctx) {
       tone: 'bad',
     };
     game.messageRemaining = 999;
+    poseToasts(ctx, [
+      ['LOW BREATH', 'Air below 20% · find a vent', 'bad'],
+      ['CRACK', 'North wall down to 0% integrity', 'bad'],
+    ]);
     controls.headInWater = true;
     controls.headInAir = false;
     hudState(ctx);
-  } else if (name === 'explore' || name === 'trench' || name === 'kelp') {
+  } else if (name === 'coral' || name === 'reef') {
+    game.mode = 'paused';
+    title.hideAll();
+    hud.show();
+
+    // Low over the reef apron, away from the house: coral heads, fans and the school in the light.
+    const kx = cx - 17;
+    const kz = cz + 12;
+    const kfloor = world.surfaceY(kx, kz);
+    placeDiver(
+      ctx,
+      kx, kfloor + 5.6, kz + 9.0,
+      kx - 1.5, kfloor + 5.4, kz - 10.0,
+    );
+    game.currents = 4;
+    game.pearls = 13;
+    game.currentRemaining = 21;
+    game.air = 0.63;
+    poseLog(ctx, 289, 76, 1104, 1187);
+    game.sealedCells = air.count;
+    game.message = {
+      kicker: 'CORAL GARDEN',
+      text: 'Brain coral in bloom · the school drifts home',
+      tone: 'good',
+    };
+    game.messageRemaining = 999;
+    poseToasts(ctx, [
+      ['DEEP CURRENT', 'Survived round 4 · +100 score', 'good'],
+      ['PEARL', 'A pearl in a giant clam · +50', 'good'],
+    ]);
+    controls.headInWater = true;
+    controls.headInAir = false;
+    hudState(ctx);
+  } else if (name === 'explore' || name === 'trench') {
     game.mode = 'paused';
     title.hideAll();
     hud.show();
@@ -158,14 +220,25 @@ export function stageShot(name, ctx) {
 
     placeDiver(
       ctx,
-      trenchX + 15, trenchFloor + 11.1, trenchZ + 15,
-      trenchX - 4, trenchFloor + 8.1, trenchZ - 8,
+      trenchX + 15, trenchFloor + 10.4, trenchZ + 15,
+      trenchX + 7, trenchFloor + 7.6, trenchZ + 3,
     );
     game.currents = 5;
     game.pearls = 11;
     game.currentRemaining = 19;
     game.air = 0.24;
+    poseLog(ctx, 246, 58, 913, 1024);
     game.sealedCells = air.count;
+    game.message = {
+      kicker: 'GLOW ORE',
+      text: 'Trench floor lit · two veins in reach',
+      tone: 'gold',
+    };
+    game.messageRemaining = 999;
+    poseToasts(ctx, [
+      ['PEARL', 'A pearl in a giant clam · +50', 'good'],
+      ['KELP BED', 'Two kelp strands cut · +20 score', 'normal'],
+    ]);
     controls.headInWater = true;
     controls.headInAir = false;
     hudState(ctx);

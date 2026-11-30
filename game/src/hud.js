@@ -1,7 +1,8 @@
-// The HUD: a dense dashboard that reports real game state rather than decoration. Objectives with their
-// bonuses on the left, the current's countdown across the top, the reef map and the house's four walls
-// on the right, Captain Barnacle on the radio, the current's decision prompt, combo popups, a breath
-// meter of glossy bubbles, the hotbar, and the feature strip along the bottom.
+// The HUD: a dense dashboard that reports real game state rather than decoration. The diver's status
+// and the run's totals down the left, a printed compass card above the middle, the current's countdown
+// across the top, the reef map and the house's four walls on the right, Captain Barnacle on the radio,
+// the current's decision prompt, combo popups, a breath meter of glossy bubbles, the hotbar and the
+// feature strip along the bottom. News arrives twice: as one banner and as a short stack of toasts.
 
 import { BLOCKS, HOTBAR } from './block-registry.js';
 import { tileIcon } from './block-textures.js';
@@ -92,7 +93,21 @@ export function createHud(atlasCanvas, actions = {}) {
   const underwater = byId('underwater');
   const lowAir = byId('lowair');
   const ribbon = byId('compass-ribbon');
-  const compassRead = byId('compass-read');
+  const compassRead = byId('compass-read-txt');
+  const compassBand = byId('compass-band');
+  const needleRot = byId('compass-needle-rot');
+  const navDeg = byId('nav-deg');
+  const navCard = byId('nav-card');
+  const roseCanvas = byId('compass-rose');
+  const toastsEl = byId('toasts');
+  const statMined = byId('stat-mined');
+  const statPlaced = byId('stat-placed');
+  const statDistance = byId('stat-distance');
+  const statTime = byId('stat-time');
+  const condReef = byId('cond-reef');
+  const condVis = byId('cond-vis');
+  const condTemp = byId('cond-temp');
+  const condCurrent = byId('cond-current');
   const ventNote = byId('vent-note');
   const radioLine = byId('radio-line');
   const portrait = byId('radio-portrait');
@@ -178,6 +193,102 @@ export function createHud(atlasCanvas, actions = {}) {
   };
 
   if (portrait) portrait.innerHTML = PORTRAIT;
+
+  // ---- the compass card: a printed dial, drawn once, under a needle that turns with the heading ----
+  function drawRose() {
+    if (!roseCanvas) return;
+    const c = roseCanvas.getContext('2d');
+    const size = roseCanvas.width;
+    const mid = size / 2;
+    const radius = mid - 4;
+
+    c.clearRect(0, 0, size, size);
+
+    const face = c.createRadialGradient(mid, mid * 0.72, 6, mid, mid, radius);
+    face.addColorStop(0, 'rgba(23, 96, 109, 0.72)');
+    face.addColorStop(0.72, 'rgba(9, 38, 55, 0.86)');
+    face.addColorStop(1, 'rgba(6, 22, 34, 0.94)');
+    c.fillStyle = face;
+    c.beginPath();
+    c.arc(mid, mid, radius, 0, Math.PI * 2);
+    c.fill();
+
+    c.strokeStyle = rgba(PALETTE.seaglass, 0.5);
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(mid, mid, radius - 1, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = rgba(PALETTE.pearl, 0.16);
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(mid, mid, radius - 8, 0, Math.PI * 2);
+    c.stroke();
+
+    // Ticks every fifteen degrees, longer on the eight principal bearings.
+    for (let deg = 0; deg < 360; deg += 15) {
+      const angle = (deg * Math.PI) / 180;
+      const major = deg % 45 === 0;
+      const inner = radius - (major ? 16 : 11);
+      c.strokeStyle = major ? rgba(PALETTE.pearl, 0.72) : rgba(PALETTE.pearl, 0.34);
+      c.lineWidth = major ? 2 : 1.4;
+      c.beginPath();
+      c.moveTo(mid + Math.sin(angle) * inner, mid - Math.cos(angle) * inner);
+      c.lineTo(mid + Math.sin(angle) * (radius - 4), mid - Math.cos(angle) * (radius - 4));
+      c.stroke();
+    }
+
+    const cardinal = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `800 ${Math.round(size * 0.105)}px 'Inter', ui-sans-serif, sans-serif`;
+    for (const [deg, letter] of Object.entries(cardinal)) {
+      const angle = (Number(deg) * Math.PI) / 180;
+      const at = radius - 27;
+      c.fillStyle = letter === 'N' ? PALETTE.gold : rgba(PALETTE.pearl, 0.82);
+      c.fillText(letter, mid + Math.sin(angle) * at, mid - Math.cos(angle) * at + 1);
+    }
+
+    // The intercardinals as small diamonds, so the card reads as a real rose.
+    for (const deg of [45, 135, 225, 315]) {
+      const angle = (deg * Math.PI) / 180;
+      const at = radius - 27;
+      const x = mid + Math.sin(angle) * at;
+      const y = mid - Math.cos(angle) * at;
+      c.fillStyle = rgba(PALETTE.seaglass, 0.7);
+      c.beginPath();
+      c.moveTo(x, y - 3);
+      c.lineTo(x + 3, y);
+      c.lineTo(x, y + 3);
+      c.lineTo(x - 3, y);
+      c.closePath();
+      c.fill();
+    }
+  }
+
+  drawRose();
+  // The rose carries lettering, so redraw it once the webfont is in place.
+  document.fonts?.ready.then(drawRose).catch(() => {});
+
+  // ---- toasts: the same news as the banner, stacked under the compass and gone after a few seconds ----
+  const TOAST_LIFE = 6000;
+
+  function toast(kicker, text, tone = 'normal', persistent = false) {
+    if (!toastsEl || !text) return;
+    const icon = tone === 'bad' ? 'crack' : tone === 'good' ? 'spark' : 'circle';
+    const item = document.createElement('div');
+    item.className = `toast${tone === 'good' ? ' good' : tone === 'bad' ? ' bad' : ''}`;
+    item.innerHTML = `
+      <span class="t-ico"><svg class="ico"><use href="#i-${icon}"/></svg></span>
+      <span><span class="t-kick">${kicker}</span><span class="t-text">${text}</span></span>`;
+    toastsEl.prepend(item);
+    while (toastsEl.children.length > 3) toastsEl.lastElementChild.remove();
+    if (persistent) return item;
+
+    setTimeout(() => {
+      item.classList.add('out');
+      setTimeout(() => item.remove(), 320);
+    }, TOAST_LIFE);
+  }
 
   // ---- the compass ribbon: three full turns of ticks, letters every 45 degrees ----
   for (let deg = -360; deg <= 720; deg += 15) {
@@ -499,6 +610,36 @@ export function createHud(atlasCanvas, actions = {}) {
       statusMood.classList.toggle('warn', mood !== 'STABLE');
     }
 
+    // ---- the dive totals and the reef's water, both read straight off the run ----
+    const mined = state.blocksMined ?? 0;
+    const placed = state.blocksPlaced ?? 0;
+    const swam = Math.round(state.distance ?? 0);
+    const diveTime = Math.round(state.elapsed ?? 0);
+    const statsKey = `${mined}|${placed}|${swam}|${diveTime}`;
+    if (statsKey !== last.stats) {
+      last.stats = statsKey;
+      statMined.textContent = String(mined);
+      statPlaced.textContent = String(placed);
+      statDistance.innerHTML = `${swam}<small>M</small>`;
+      statTime.textContent = clock(diveTime);
+    }
+
+    const reefState = cracks === 0 && hull >= 90 ? 'THRIVING' : hull >= 55 ? 'STRAINED' : 'BLEACHING';
+    const reefTone = reefState === 'THRIVING' ? 'good' : reefState === 'STRAINED' ? 'warn' : 'bad';
+    const visible = Math.max(6, Math.round(44 - depth * 0.9));
+    const warmth = (23 - depth * 0.16).toFixed(1);
+    const knots = (0.3 + Math.min(1, 1 - state.currentRemaining / 120) * 0.9).toFixed(1);
+    const waterBearing = compassName(state.compass);
+    const conditionKey = `${reefState}|${visible}|${warmth}|${waterBearing}|${knots}`;
+    if (conditionKey !== last.condition) {
+      last.condition = conditionKey;
+      condReef.textContent = reefState;
+      condReef.className = reefTone;
+      condVis.textContent = `${visible} M`;
+      condTemp.textContent = `${warmth}°C`;
+      condCurrent.textContent = `${waterBearing} · ${knots} KN`;
+    }
+
     const breakdownKey = `${state.sealedCells}|${state.pearls}|${state.currents}`;
     if (breakdownKey !== last.bd) {
       last.bd = breakdownKey;
@@ -560,12 +701,18 @@ export function createHud(atlasCanvas, actions = {}) {
     }
 
     const bearing = compassName(state.compass);
-    const read = `${bearing} ${String(Math.round(state.compass) % 360).padStart(3, '0')}°`;
-    if (read !== last.read) {
+    const deg = ((Math.round(state.compass) % 360) + 360) % 360;
+    const read = `${bearing} ${String(deg).padStart(3, '0')}°`;
+    if (read !== last.read || depth !== last.navDepth) {
       compassRead.textContent = read;
       ribbon.style.transform = `translateX(${-state.compass * COMPASS_PX_PER_DEG}px)`;
       readSmall.textContent = bearing;
+      if (navDeg) navDeg.textContent = String(deg).padStart(3, '0');
+      if (navCard) navCard.textContent = bearing;
+      if (needleRot) needleRot.style.transform = `rotate(${state.compass}deg)`;
+      if (compassBand) compassBand.textContent = `Y ${Math.max(0, Math.round(SEA_LEVEL - state.depth))} M`;
       last.read = read;
+      last.navDepth = depth;
     }
 
     const wantVent = state.nearVent > 0.25;
@@ -632,6 +779,7 @@ export function createHud(atlasCanvas, actions = {}) {
         if (state.message.tone === 'good') banner.classList.add('good');
         banner.classList.add('show');
         note(`<b>${state.message.kicker}</b> · ${state.message.text}`, state.message.tone);
+        toast(state.message.kicker, state.message.text, state.message.tone);
       } else {
         banner.classList.remove('show');
       }
@@ -640,5 +788,5 @@ export function createHud(atlasCanvas, actions = {}) {
     }
   }
 
-  return { show, hide, update };
+  return { show, hide, update, toast };
 }

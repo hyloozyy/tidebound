@@ -118,10 +118,10 @@ export function generateWorld(seed) {
     });
   };
 
-  const WARM_ROCK = ['#e08a6d', '#c96b8a', '#d9a04f'];
-  const FAN_COLORS = ['#e07a9e', '#e89a52', '#a87fd0', '#4fc0b4', '#e8c95a'];
-  const BLADE_COLORS = ['#5f8f5a', '#6e9b62', '#4e7c4c'];
-  const KELP_COLORS = ['#5f8f45', '#7aa451', '#4b7a3c'];
+  const WARM_ROCK = ['#e08a6d', '#c96b8a', '#d9a04f', '#f0b27a', '#8f6fd0'];
+  const FAN_COLORS = ['#e07a9e', '#e89a52', '#a87fd0', '#4fc0b4', '#e8c95a', '#ff9f6b', '#7fd2ff'];
+  const BLADE_COLORS = ['#5f8f5a', '#6e9b62', '#4e7c4c', '#8fbb6d', '#a8c98a'];
+  const KELP_COLORS = ['#5f8f45', '#7aa451', '#4b7a3c', '#8ab55c'];
 
   // ---- life, region by region ----
   for (let z = 3; z < sizeZ - 3; z += 1) {
@@ -169,6 +169,8 @@ export function generateWorld(seed) {
           addPlant('fan', x, above, z, pick(rand, FAN_COLORS), 0.8 + rand() * 1.3);
         } else if (r > 0.905) {
           addPlant('anemone', x, above, z, pick(rand, FAN_COLORS), 0.7 + rand() * 0.9);
+        } else if (r > 0.875) {
+          addPlant('tube', x, above, z, pick(rand, FAN_COLORS), 0.8 + rand() * 1.1);
         }
         if (r > 0.991) set(x, above, z, SPONGE);
         if (r > 0.993) {
@@ -243,6 +245,8 @@ export function generateWorld(seed) {
           addPlant('fan', x, top + tall + 1, z, pick(rand, FAN_COLORS), 0.7 + rand() * 1.1);
         } else if (r < 0.12) {
           addPlant('anemone', x, top + tall + 1, z, pick(rand, FAN_COLORS), 0.6 + rand() * 0.7);
+        } else if (r > 0.4) {
+          addPlant('tube', x, top + tall + 1, z, pick(rand, FAN_COLORS), 0.7 + rand() * 0.9);
         }
       } else {
         const cap = grain > 0.42 ? RIPPLED_SAND : grain < -0.5 ? GRAVEL : SAND;
