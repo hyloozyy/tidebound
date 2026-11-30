@@ -1,7 +1,7 @@
-// Boot and the one loop. Generate the reef, seal the shell house's air pocket, build the meshes and
-// every living thing, then advance fixed 1/60 s simulation steps while the sea, the fish and the light
-// move on the frame clock. ?seed=N fixes the world; ?shot=<scene> stages a screenshot and sets
-// window.__shotReady after two paints.
+// Boot, and the only loop the game has. The reef is generated, the shell house's pocket is sealed, the
+// meshes and every living thing are built, and then fixed 1/60 s steps are stepped out of the frame
+// clock while the sea, the fish and the light move with it. ?seed=N pins the world and ?shot=<scene>
+// stages a poster, setting window.__shotReady once it has painted.
 
 import { HOUSE, PLAYER, SEA_LEVEL, STEP } from './config.js';
 import { generateWorld } from './world-gen.js';
@@ -22,14 +22,16 @@ import { createParticles } from './particles.js';
 import { createWindowGlow } from './scene-dressing.js';
 
 const MAX_FRAME = 0.2;
+
 const params = new URLSearchParams(window.location.search);
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const askedSeed = Number.parseInt(params.get('seed') ?? '', 10);
+const seed = Number.isInteger(askedSeed) ? askedSeed : Math.floor(Math.random() * 4294967296);
 const shot = params.get('shot');
 
 const canvas = document.getElementById('game');
 const loading = document.getElementById('loading');
 
+// The world first: everything below is built on top of the blocks and the sealed air.
 const generated = generateWorld(seed);
 const world = new VoxelWorld(generated);
 const air = new AirPockets(world);
@@ -75,7 +77,7 @@ renderer.rebuildAll();
 renderer.resize(window.innerWidth, window.innerHeight);
 controls.teleport(world.spawn.x, world.spawn.y, world.spawn.z);
 
-// A small handle for automated checks (?test only).
+// A handle for automated checks; only present with ?test.
 if (params.has('test')) {
   window.__tidebound = { api, game, controls, world, air, renderer, seed, fish, jellies, particles };
 }
@@ -97,10 +99,12 @@ controls.onLockChange = (locked) => {
   if (!locked && api.mode() === 'play') api.pause();
 };
 
-let audioReady = false;
+// Browsers want a gesture before audio: the first click or key wakes the mix, and the title starts
+// its music at the same moment.
+let audioAwake = false;
 function wakeAudio() {
-  if (audioReady) return;
-  audioReady = true;
+  if (audioAwake) return;
+  audioAwake = true;
   audio.ensure();
   if (api.mode() === 'title') audio.startMusic();
 }
@@ -110,14 +114,17 @@ window.addEventListener('keydown', wakeAudio, { once: true });
 // The title card floats over a slow orbit of the shell house.
 let orbit = 0;
 function placeTitleCamera(elapsed) {
-  const cx = HOUSE.x;
-  const cz = HOUSE.z;
   const radius = 20;
   const height = HOUSE.floor + 7.2;
   orbit = elapsed * 0.045;
+
   const camera = renderer.camera;
-  camera.position.set(cx + Math.cos(orbit) * radius, height + Math.sin(elapsed * 0.14) * 1.4, cz + Math.sin(orbit) * radius);
-  camera.lookAt(cx, HOUSE.floor + 5.6, cz + 1);
+  camera.position.set(
+    HOUSE.x + Math.cos(orbit) * radius,
+    height + Math.sin(elapsed * 0.14) * 1.4,
+    HOUSE.z + Math.sin(orbit) * radius,
+  );
+  camera.lookAt(HOUSE.x, HOUSE.floor + 5.6, HOUSE.z + 1);
 }
 
 let last = performance.now();
@@ -127,6 +134,7 @@ let staged = false;
 
 function frame(now) {
   requestAnimationFrame(frame);
+
   const dt = Math.min((now - last) / 1000, MAX_FRAME);
   last = now;
   elapsed += dt;
@@ -158,8 +166,10 @@ function frame(now) {
   } else if (api.mode() !== 'paused') {
     renderer.setHighlight(null, null);
   }
-  // The shell pick only belongs on screen while the diver is in the water or a staged shot needs it.
+
+  // The shell pick is drawn only in play, or in a staged shot that is paused on purpose.
   controls.hand.visible = api.mode() === 'play' || (api.mode() === 'paused' && Boolean(shot));
+
   renderer.updateAtmosphere(elapsed, dt, api.atmosphereState());
   hud.update(api.hudState());
   renderer.render(elapsed);
@@ -167,14 +177,26 @@ function frame(now) {
   if (shot && !staged) {
     staged = true;
     stageShot(shot, {
-      seed, world, air, renderer, controls, api, game, hud, title,
-      house: generated.house, particles, scene: renderer.scene,
+      seed,
+      world,
+      air,
+      renderer,
+      controls,
+      api,
+      game,
+      hud,
+      title,
+      house: generated.house,
+      particles,
+      scene: renderer.scene,
     });
   }
+
   if (loading.parentNode) loading.remove();
 }
 
 if (shot) {
+  // A staged poster starts from a fixed camera, not from the title orbit.
   hud.hide();
   title.hideAll();
   controls.enabled = false;

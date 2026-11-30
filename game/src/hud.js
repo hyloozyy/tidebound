@@ -1,6 +1,6 @@
-// The in-game HUD: a dense, readable dashboard of real game state. Objectives with their bonuses on the
-// left, the deep-current countdown big in the centre, a round reef map and the house's wall integrity on
-// the right, Captain Barnacle on the reef radio, the current's decision prompt, combo popups, the breath
+// The HUD: a dense dashboard that reports real game state rather than decoration. Objectives with their
+// bonuses on the left, the current's countdown across the top, the reef map and the house's four walls
+// on the right, Captain Barnacle on the radio, the current's decision prompt, combo popups, a breath
 // meter of glossy bubbles, the hotbar, and the feature strip along the bottom.
 
 import { BLOCKS, HOTBAR } from './block-registry.js';
@@ -13,43 +13,53 @@ const COMPASS_PX_PER_DEG = 2.6;
 const MAP_RADIUS = 62;
 const MAP_SCALE = 1.45;
 
-// Captain Barnacle, an original hermit crab, drawn on a coarse pixel grid.
-const PORTRAIT = `
-<svg viewBox="0 0 16 16" aria-hidden="true">
-  <rect x="4" y="2" width="6" height="2" fill="#ffb39f"/>
-  <rect x="3" y="4" width="8" height="4" fill="#ff8f76"/>
-  <rect x="4" y="8" width="6" height="1" fill="#ff7b6b"/>
-  <rect x="6" y="4" width="3" height="1" fill="#f6ead8"/>
-  <rect x="8" y="5" width="1" height="2" fill="#f6ead8"/>
-  <rect x="6" y="6" width="2" height="1" fill="#ffd9c9"/>
-  <rect x="3" y="1" width="1" height="2" fill="#ff7b6b"/>
-  <rect x="10" y="1" width="1" height="2" fill="#ff7b6b"/>
-  <rect x="2" y="10" width="12" height="3" fill="#ff7b6b"/>
-  <rect x="1" y="8" width="3" height="3" fill="#ff8f76"/>
-  <rect x="12" y="8" width="3" height="3" fill="#ff8f76"/>
-  <rect x="1" y="8" width="1" height="1" fill="#f6ead8"/>
-  <rect x="14" y="8" width="1" height="1" fill="#f6ead8"/>
-  <rect x="5" y="9" width="1" height="1" fill="#071a2b"/>
-  <rect x="10" y="9" width="1" height="1" fill="#071a2b"/>
-  <rect x="3" y="13" width="1" height="2" fill="#ff8f76"/>
-  <rect x="6" y="13" width="1" height="2" fill="#ff8f76"/>
-  <rect x="9" y="13" width="1" height="2" fill="#ff8f76"/>
-  <rect x="12" y="13" width="1" height="2" fill="#ff8f76"/>
-  <rect x="6" y="11" width="4" height="1" fill="#ffc861"/>
-</svg>`;
+// Captain Barnacle: an original hermit crab on a 16 by 16 pixel grid, one rect per cell.
+const PORTRAIT_CELLS = [
+  [4, 2, 6, 2, '#ffb39f'],
+  [3, 4, 8, 4, '#ff8f76'],
+  [4, 8, 6, 1, '#ff7b6b'],
+  [6, 4, 3, 1, '#f6ead8'],
+  [8, 5, 1, 2, '#f6ead8'],
+  [6, 6, 2, 1, '#ffd9c9'],
+  [3, 1, 1, 2, '#ff7b6b'],
+  [10, 1, 1, 2, '#ff7b6b'],
+  [2, 10, 12, 3, '#ff7b6b'],
+  [1, 8, 3, 3, '#ff8f76'],
+  [12, 8, 3, 3, '#ff8f76'],
+  [1, 8, 1, 1, '#f6ead8'],
+  [14, 8, 1, 1, '#f6ead8'],
+  [5, 9, 1, 1, '#071a2b'],
+  [10, 9, 1, 1, '#071a2b'],
+  [3, 13, 1, 2, '#ff8f76'],
+  [6, 13, 1, 2, '#ff8f76'],
+  [9, 13, 1, 2, '#ff8f76'],
+  [12, 13, 1, 2, '#ff8f76'],
+  [6, 11, 4, 1, '#ffc861'],
+];
 
+const PORTRAIT = `\n<svg viewBox="0 0 16 16" aria-hidden="true">\n${PORTRAIT_CELLS
+  .map(([x, y, w, h, fill]) => `  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`)
+  .join('\n')}\n</svg>`;
+
+const CARDINALS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const RIBBON_NAMES = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+
+/** Seconds as the HUD's mm:ss. */
 function clock(seconds) {
-  const s = Math.max(0, Math.ceil(seconds));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const whole = Math.max(0, Math.ceil(seconds));
+  const minutes = String(Math.floor(whole / 60)).padStart(2, '0');
+  const rest = String(whole % 60).padStart(2, '0');
+  return `${minutes}:${rest}`;
 }
 
+/** The nearest of the sixteen compass names. */
 function compassName(heading) {
-  const names = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-  return names[Math.round(heading / 22.5) % 16];
+  return CARDINALS[Math.round(heading / 22.5) % 16];
 }
 
 export function createHud(atlasCanvas) {
   const byId = (id) => document.getElementById(id);
+
   const root = byId('hud');
   const crosshair = byId('crosshair');
   const hudLogo = byId('hud-logo');
@@ -88,32 +98,34 @@ export function createHud(atlasCanvas) {
   const comboEl = byId('combo');
   const mapCanvas = byId('minimap');
   const mapCtx = mapCanvas.getContext('2d');
+
   const bars = {
     n: { fill: byId('bar-n'), pct: byId('pct-n') },
     e: { fill: byId('bar-e'), pct: byId('pct-e') },
     s: { fill: byId('bar-s'), pct: byId('pct-s') },
     w: { fill: byId('bar-w'), pct: byId('pct-w') },
   };
+
   if (portrait) portrait.innerHTML = PORTRAIT;
 
-  // ---- compass ribbon ----
+  // ---- the compass ribbon: three full turns of ticks, letters every 45 degrees ----
   for (let deg = -360; deg <= 720; deg += 15) {
     const mark = document.createElement('div');
     mark.className = `mark${deg % 90 === 0 ? ' major' : ''}`;
     mark.style.left = `${deg * COMPASS_PX_PER_DEG}px`;
     ribbon.appendChild(mark);
-    if (deg % 45 === 0) {
-      const letter = document.createElement('div');
-      const index = ((deg % 360) + 360) % 360;
-      const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
-      letter.className = `letter${index % 90 === 0 ? ' cardinal' : ''}`;
-      letter.textContent = names[index] ?? '';
-      letter.style.left = `${deg * COMPASS_PX_PER_DEG}px`;
-      ribbon.appendChild(letter);
-    }
+
+    if (deg % 45 !== 0) continue;
+
+    const letter = document.createElement('div');
+    const bearing = ((deg % 360) + 360) % 360;
+    letter.className = `letter${bearing % 90 === 0 ? ' cardinal' : ''}`;
+    letter.textContent = RIBBON_NAMES[bearing] ?? '';
+    letter.style.left = `${deg * COMPASS_PX_PER_DEG}px`;
+    ribbon.appendChild(letter);
   }
 
-  // ---- bubbles ----
+  // ---- the breath bubbles ----
   const bubbles = [];
   for (let i = 0; i < BUBBLES; i += 1) {
     const bubble = document.createElement('div');
@@ -122,23 +134,29 @@ export function createHud(atlasCanvas) {
     bubbles.push(bubble);
   }
 
-  // ---- hotbar ----
+  // ---- the hotbar ----
   const slots = HOTBAR.map((id, index) => {
     const slot = document.createElement('div');
     slot.className = 'slot';
+
     const img = document.createElement('img');
     img.src = tileIcon(atlasCanvas, BLOCKS[id].tile);
     img.alt = BLOCKS[id].name;
+
     const key = document.createElement('div');
     key.className = 'key';
     key.textContent = String(index + 1);
+
     const count = document.createElement('div');
     count.className = 'count';
+
     slot.append(img, key, count);
     hotbarEl.appendChild(slot);
+
     return { slot, count, id };
   });
 
+  // What was last written to the DOM, so a frame costs nothing when nothing changed.
   const last = {};
   let airShown = -1;
   let objectiveKey = '';
@@ -157,6 +175,7 @@ export function createHud(atlasCanvas) {
     const key = objectives.map((o) => `${o.id}:${o.done ? 1 : 0}:${o.progress}`).join('|');
     if (key === objectiveKey) return;
     objectiveKey = key;
+
     objList.innerHTML = objectives.map((o) => `
       <li class="obj-item${o.done ? ' done' : ''}">
         <span class="tick"><svg class="ico"><use href="#i-check"/></svg></span>
@@ -169,6 +188,7 @@ export function createHud(atlasCanvas) {
   function setBar(side, value) {
     const bar = bars[side];
     if (!bar) return;
+
     const pct = Math.max(0, Math.min(100, Math.round(value)));
     bar.fill.style.width = `${pct}%`;
     bar.fill.className = pct < 40 ? 'bad' : pct < 75 ? 'mid' : '';
@@ -179,16 +199,22 @@ export function createHud(atlasCanvas) {
     const c = mapCtx;
     const size = mapCanvas.width;
     const mid = size / 2;
+
     c.clearRect(0, 0, size, size);
     c.save();
+
+    // Everything is clipped to the round window.
     c.beginPath();
     c.arc(mid, mid, MAP_RADIUS, 0, Math.PI * 2);
     c.clip();
+
     const bg = c.createRadialGradient(mid, mid * 0.8, 6, mid, mid, MAP_RADIUS);
     bg.addColorStop(0, '#10495a');
     bg.addColorStop(1, '#071a2b');
     c.fillStyle = bg;
     c.fillRect(0, 0, size, size);
+
+    // Range rings and the cross.
     c.strokeStyle = rgba(PALETTE.seaglass, 0.14);
     c.lineWidth = 1;
     for (const r of [20, 40, 60]) {
@@ -207,28 +233,41 @@ export function createHud(atlasCanvas) {
       x: mid + (x - map.player.x) * MAP_SCALE,
       y: mid + (z - map.player.z) * MAP_SCALE,
     });
+
     const dot = (at, colour, r, shape = 'circle') => {
       const dx = at.x - mid;
       const dy = at.y - mid;
       if (dx * dx + dy * dy > (MAP_RADIUS - 4) ** 2) return;
+
       c.fillStyle = colour;
       c.shadowColor = colour;
       c.shadowBlur = 7;
       c.beginPath();
-      if (shape === 'square') c.rect(at.x - r, at.y - r, r * 2, r * 2);
-      else if (shape === 'diamond') {
+
+      if (shape === 'square') {
+        c.rect(at.x - r, at.y - r, r * 2, r * 2);
+      } else if (shape === 'diamond') {
         c.moveTo(at.x, at.y - r * 1.4);
         c.lineTo(at.x + r * 1.4, at.y);
         c.lineTo(at.x, at.y + r * 1.4);
         c.lineTo(at.x - r * 1.4, at.y);
         c.closePath();
-      } else c.arc(at.x, at.y, r, 0, Math.PI * 2);
+      } else {
+        c.arc(at.x, at.y, r, 0, Math.PI * 2);
+      }
+
       c.fill();
       c.shadowBlur = 0;
     };
 
-    if (map.clams) for (const clam of map.clams.slice(0, 40)) dot(project(clam.x, clam.z), rgba(PALETTE.coral, 0.85), 1.7);
-    if (map.vents) for (const vent of map.vents) dot(project(vent.x, vent.z), PALETTE.seaglass, 2.6, 'diamond');
+    if (map.clams) {
+      for (const clam of map.clams.slice(0, 40)) {
+        dot(project(clam.x, clam.z), rgba(PALETTE.coral, 0.85), 1.7);
+      }
+    }
+    if (map.vents) {
+      for (const vent of map.vents) dot(project(vent.x, vent.z), PALETTE.seaglass, 2.6, 'diamond');
+    }
     if (map.wreck) {
       const at = project(map.wreck.x, map.wreck.z);
       dot(at, PALETTE.gold, 4, 'square');
@@ -255,7 +294,7 @@ export function createHud(atlasCanvas) {
       c.stroke();
     }
 
-    // The diver: a gold arrow that turns with the heading.
+    // The diver, a gold arrow at the middle, turned with the heading.
     c.save();
     c.translate(mid, mid);
     c.rotate((map.player.heading * Math.PI) / 180);
@@ -270,13 +309,16 @@ export function createHud(atlasCanvas) {
     c.closePath();
     c.fill();
     c.restore();
+
     c.restore();
 
+    // The two rims on top of the clipping.
     c.strokeStyle = rgba(PALETTE.seaglass, 0.6);
     c.lineWidth = 2;
     c.beginPath();
     c.arc(mid, mid, MAP_RADIUS - 1, 0, Math.PI * 2);
     c.stroke();
+
     c.strokeStyle = rgba(PALETTE.pearl, 0.16);
     c.lineWidth = 1;
     c.beginPath();
@@ -286,15 +328,17 @@ export function createHud(atlasCanvas) {
 
   function update(state) {
     if (state.objectives) renderObjectives(state.objectives);
+
     if (state.dive !== last.dive) {
       objDive.textContent = String(state.dive);
       last.dive = state.dive;
     }
-    const kickerText = state.objectivesKicker ?? '';
-    if (kickerText !== last.kicker) {
-      objKicker.textContent = kickerText;
+
+    const kicker = state.objectivesKicker ?? '';
+    if (kicker !== last.kicker) {
+      objKicker.textContent = kicker;
       objKicker.classList.toggle('calm', state.currentRemaining > 20);
-      last.kicker = kickerText;
+      last.kicker = kicker;
     }
 
     const nextClock = clock(state.currentRemaining);
@@ -303,8 +347,7 @@ export function createHud(atlasCanvas) {
       curClock.classList.toggle('soon', state.currentRemaining <= 20);
       last.clock = nextClock;
     }
-    const fill = Math.max(0, Math.min(100, (state.currentRemaining / 120) * 100));
-    curFill.style.width = `${fill}%`;
+    curFill.style.width = `${Math.max(0, Math.min(100, (state.currentRemaining / 120) * 100))}%`;
     curFill.classList.toggle('soon', state.currentRemaining <= 20);
 
     const depth = Math.round(state.depth);
@@ -312,6 +355,7 @@ export function createHud(atlasCanvas) {
       depthEl.textContent = String(depth);
       last.depth = depth;
     }
+
     if (state.currents !== last.currents) {
       currentsEl.textContent = String(state.currents);
       last.currents = state.currents;
@@ -334,6 +378,7 @@ export function createHud(atlasCanvas) {
       cracksEl.style.color = state.cracks > 0 ? PALETTE.coral : PALETTE.gold;
       last.cracks = state.cracks;
     }
+
     if (state.house) {
       setBar('n', state.house.n);
       setBar('e', state.house.e);
@@ -341,6 +386,7 @@ export function createHud(atlasCanvas) {
       setBar('w', state.house.w);
     }
 
+    // Breath: one bubble per twelfth of the tank, red once it is low.
     const filled = Math.ceil(state.air * BUBBLES);
     if (filled !== airShown) {
       airShown = filled;
@@ -350,47 +396,56 @@ export function createHud(atlasCanvas) {
       });
     }
     airWrap.classList.toggle('low', state.air < 0.34);
+
     if (state.headInAir) airNote.textContent = 'AIR POCKET · BREATHING';
     else if (state.nearVent > 0.25) airNote.textContent = 'VENT · BREATH REFILLING';
     else airNote.textContent = 'SWIMMING · BREATH DRAINING';
+
     const wantAir = state.headInWater || state.air < 0.999;
     if (wantAir !== last.wantAir) {
       airWrap.classList.toggle('show', wantAir);
       last.wantAir = wantAir;
     }
+
     if (state.headInWater !== last.head) {
       underwater.classList.toggle('show', state.headInWater);
       last.head = state.headInWater;
     }
+
     const wantLow = state.air < 0.3 && state.headInWater;
     if (wantLow !== last.low) {
       lowAir.classList.toggle('show', wantLow);
       last.low = wantLow;
     }
-    const compassBand = compassName(state.compass);
-    const read = `${compassBand} ${String(Math.round(state.compass) % 360).padStart(3, '0')}°`;
+
+    const bearing = compassName(state.compass);
+    const read = `${bearing} ${String(Math.round(state.compass) % 360).padStart(3, '0')}°`;
     if (read !== last.read) {
       compassRead.textContent = read;
       ribbon.style.transform = `translateX(${-state.compass * COMPASS_PX_PER_DEG}px)`;
-      readSmall.textContent = compassBand;
+      readSmall.textContent = bearing;
       last.read = read;
     }
+
     const wantVent = state.nearVent > 0.25;
     if (wantVent !== last.vent) {
       ventNote.classList.toggle('show', wantVent);
       last.vent = wantVent;
     }
+
     if (state.selected !== last.selected) {
-      slots.forEach((entry, index) => entry.slot.classList.toggle('sel', index === state.selected));
+      slots.forEach((entry, index) => {
+        entry.slot.classList.toggle('sel', index === state.selected);
+      });
       last.selected = state.selected;
     }
-    slots.forEach((entry) => {
+
+    for (const entry of slots) {
       const have = state.inventory.get(entry.id) ?? 0;
-      if (have !== entry.lastCount) {
-        entry.count.textContent = String(have);
-        entry.lastCount = have;
-      }
-    });
+      if (have === entry.lastCount) continue;
+      entry.count.textContent = String(have);
+      entry.lastCount = have;
+    }
 
     if (state.radio && state.radio !== last.radio) {
       radioLine.textContent = state.radio;
@@ -409,11 +464,17 @@ export function createHud(atlasCanvas) {
       last.decision = decisionKey;
     }
 
-    const comboKey = state.combo ? `${state.combo.text}|${state.combo.count}|${state.combo.bonus}` : '';
+    const combo = state.combo;
+    const comboKey = combo ? `${combo.text}|${combo.count}|${combo.bonus}` : '';
     if (comboKey !== last.combo) {
-      comboEl.innerHTML = state.combo
-        ? `<div class="combo-pill${state.combo.tone === 'coral' ? ' coral' : ''}">${state.combo.text}${state.combo.count > 1 ? ` x${state.combo.count}` : ''}${state.combo.bonus ? `<small>+${state.combo.bonus}</small>` : ''}</div>`
-        : '';
+      if (combo) {
+        const coral = combo.tone === 'coral' ? ' coral' : '';
+        const times = combo.count > 1 ? ` x${combo.count}` : '';
+        const bonus = combo.bonus ? `<small>+${combo.bonus}</small>` : '';
+        comboEl.innerHTML = `<div class="combo-pill${coral}">${combo.text}${times}${bonus}</div>`;
+      } else {
+        comboEl.innerHTML = '';
+      }
       last.combo = comboKey;
     }
 

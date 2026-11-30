@@ -1,6 +1,6 @@
-// The one palette for the whole game: deep navy, ocean teal, sea-glass, pearl, coral and warm gold.
-// The same six values live as CSS custom properties in game/theme.css; import these when a canvas or
-// a three.js material needs the palette without reading the stylesheet.
+// One palette for the whole dive: deep navy, ocean teal, sea glass, pearl, coral, warm gold and ink.
+// game/theme.css declares the same values as custom properties for the DOM; import these when a
+// 2D canvas or a three.js material needs the colours without touching the stylesheet.
 
 export const PALETTE = {
   navy: '#071a2b',
@@ -12,8 +12,11 @@ export const PALETTE = {
   ink: '#04161c',
 };
 
-/** 'rgba()' for the same hex at an alpha, for canvas overlays. */
+/** A palette colour as 'rgba(...)' with the alpha you ask for, for canvas fills and glows. */
 export function rgba(hex, alpha) {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  const packed = Number.parseInt(hex.slice(1), 16);
+  const red = (packed >> 16) & 255;
+  const green = (packed >> 8) & 255;
+  const blue = packed & 255;
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }

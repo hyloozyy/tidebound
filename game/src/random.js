@@ -1,27 +1,28 @@
-// TIDEBOUND DEEP — random — see README
-// Seeded chance and noise: one small deterministic random stream for world generation and the
-// lattice value noise (2D for the island's shape, 3D for its caves) built on top of it.
+// TIDEBOUND · DEEP — seeded chance (see README).
+// The reef has to come out the same every time a seed is reused, for the screenshots as much as for
+// the player, so all generation reads from one deterministic stream plus a pair of value-noise
+// fields: 2D for the reef's shape and 3D for the caves under it.
 
-/** Mulberry32: a small, fast, seeded random stream. Returns a function giving [0, 1). */
+/** mulberry32, returning a function that yields [0, 1). Small and plenty for a day of diving. */
 export function createRandom(seed) {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
   return function random() {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-/** A random integer lattice value in [0, 1) from three integer coordinates and a seed. */
+/** One lattice corner's value in [0, 1), hashed from its three integer coordinates and the seed. */
 function hash3(x, y, z, seed) {
   let h = seed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Smoothstep, so noise values ease between lattice points instead of showing corners. */
+/** Smoothstep: rounds the interpolation so noise has no visible lattice corners. */
 function fade(t) {
   return t * t * (3 - 2 * t);
 }
@@ -30,58 +31,52 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-/** 2D value noise in [-1, 1], used for the island's outline and its dunes. */
+/** 2D value noise in [-1, 1] — the reef outline, its dunes and its terrace steps. */
 export function noise2(x, z, seed) {
-  const xi = Math.floor(x);
-  const zi = Math.floor(z);
-  const tx = fade(x - xi);
-  const tz = fade(z - zi);
-  const a = hash3(xi, 0, zi, seed);
-  const b = hash3(xi + 1, 0, zi, seed);
-  const c = hash3(xi, 0, zi + 1, seed);
-  const d = hash3(xi + 1, 0, zi + 1, seed);
-  return lerp(lerp(a, b, tx), lerp(c, d, tx), tz) * 2 - 1;
+  const gx = Math.floor(x);
+  const gz = Math.floor(z);
+  const fx = fade(x - gx);
+  const fz = fade(z - gz);
+  const near = lerp(hash3(gx, 0, gz, seed), hash3(gx + 1, 0, gz, seed), fx);
+  const far = lerp(hash3(gx, 0, gz + 1, seed), hash3(gx + 1, 0, gz + 1, seed), fx);
+  return lerp(near, far, fz) * 2 - 1;
 }
 
-/** Fractal 2D noise: a few octaves of value noise, each finer and weaker than the last. */
+/** A few octaves of 2D noise summed, each twice as fine and half as loud as the one before. */
 export function fbm2(x, z, seed, octaves = 4) {
-  let sum = 0;
-  let amp = 1;
-  let norm = 0;
-  for (let i = 0; i < octaves; i += 1) {
-    sum += noise2(x, z, seed + i * 101) * amp;
-    norm += amp;
-    amp *= 0.5;
-    x *= 2.03;
-    z *= 2.03;
+  let total = 0;
+  let weight = 1;
+  let scale = 0;
+  let px = x;
+  let pz = z;
+  for (let octave = 0; octave < octaves; octave += 1) {
+    total += noise2(px, pz, seed + octave * 101) * weight;
+    scale += weight;
+    weight *= 0.5;
+    px *= 2.03;
+    pz *= 2.03;
   }
-  return sum / norm;
+  return total / scale;
 }
 
-/** 3D value noise in [-1, 1], used to carve the cave network. */
+/** 3D value noise in [-1, 1]: trilinear blend of eight hashed corners, used to carve caves. */
 export function noise3(x, y, z, seed) {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const tx = fade(x - xi);
-  const ty = fade(y - yi);
-  const tz = fade(z - zi);
-  const c000 = hash3(xi, yi, zi, seed);
-  const c100 = hash3(xi + 1, yi, zi, seed);
-  const c010 = hash3(xi, yi + 1, zi, seed);
-  const c110 = hash3(xi + 1, yi + 1, zi, seed);
-  const c001 = hash3(xi, yi, zi + 1, seed);
-  const c101 = hash3(xi + 1, yi, zi + 1, seed);
-  const c011 = hash3(xi, yi + 1, zi + 1, seed);
-  const c111 = hash3(xi + 1, yi + 1, zi + 1, seed);
-  const x00 = lerp(c000, c100, tx);
-  const x10 = lerp(c010, c110, tx);
-  const x01 = lerp(c001, c101, tx);
-  const x11 = lerp(c011, c111, tx);
-  return lerp(lerp(x00, x10, ty), lerp(x01, x11, ty), tz) * 2 - 1;
+  const gx = Math.floor(x);
+  const gy = Math.floor(y);
+  const gz = Math.floor(z);
+  const fx = fade(x - gx);
+  const fy = fade(y - gy);
+  const fz = fade(z - gz);
+
+  const low00 = lerp(hash3(gx, gy, gz, seed), hash3(gx + 1, gy, gz, seed), fx);
+  const low10 = lerp(hash3(gx, gy + 1, gz, seed), hash3(gx + 1, gy + 1, gz, seed), fx);
+  const low01 = lerp(hash3(gx, gy, gz + 1, seed), hash3(gx + 1, gy, gz + 1, seed), fx);
+  const low11 = lerp(hash3(gx, gy + 1, gz + 1, seed), hash3(gx + 1, gy + 1, gz + 1, seed), fx);
+
+  return lerp(lerp(low00, low10, fy), lerp(low01, low11, fy), fz) * 2 - 1;
 }
 
-/** A seeded pick from a list. */
+/** One seeded element out of a list. */
 export function pick(random, list) {
   return list[Math.floor(random() * list.length) % list.length];
 }

@@ -1,7 +1,8 @@
-// TIDEBOUND DEEP — particles — see README
-// Everything that floats: a field of plankton that wraps around the camera, rising bubbles from the
-// vents and the shell house's chimney and the diver's own breath, and short-lived puffs of sand and
-// shell when a block gives way. One tiny shader draws round, soft particles from a single pool.
+// TIDEBOUND · DEEP — what floats (see README).
+// Three things live in one small system: the plankton haze that always surrounds the diver (its offsets
+// wrap in a box around the camera, so it never runs out), rising bubbles from the vents, the shell
+// house's chimney and the diver's own breath, and short-lived puffs of sand and shell when a block
+// breaks. One additive point shader draws every round soft particle from a single pool.
 
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -42,173 +43,230 @@ function particleMaterial() {
   });
 }
 
+const PLANKTON_COUNT = 800;
+const POOL_SIZE = 420;
+
+// A particle is free, a bubble, or a grain of sand.
+const FREE = 0;
+const BUBBLE = 1;
+const SAND = 2;
+
 export function createParticles(scene, vents, chimney, world) {
   const random = Math.random;
-  // ---- plankton ----
-  const PLANKTON = 800;
-  const offsets = new Float32Array(PLANKTON * 3);
-  const planktonPos = new Float32Array(PLANKTON * 3);
-  const planktonSize = new Float32Array(PLANKTON);
-  const planktonAlpha = new Float32Array(PLANKTON);
-  const planktonColor = new Float32Array(PLANKTON * 3);
-  for (let i = 0; i < PLANKTON; i += 1) {
-    offsets[i * 3] = (random() - 0.5) * 46;
-    offsets[i * 3 + 1] = (random() - 0.5) * 32;
-    offsets[i * 3 + 2] = (random() - 0.5) * 46;
-    planktonSize[i] = 0.35 + random() * 0.9;
-    planktonAlpha[i] = 0.06 + random() * 0.18;
-    const warm = random() > 0.8;
-    planktonColor[i * 3] = warm ? 0.85 : 0.55;
-    planktonColor[i * 3 + 1] = warm ? 0.78 : 0.82;
-    planktonColor[i * 3 + 2] = warm ? 0.55 : 0.8;
-  }
-  const planktonGeometry = new THREE.BufferGeometry();
-  planktonGeometry.setAttribute('position', new THREE.BufferAttribute(planktonPos, 3));
-  planktonGeometry.setAttribute('aSize', new THREE.BufferAttribute(planktonSize, 1));
-  planktonGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(planktonAlpha, 1));
-  planktonGeometry.setAttribute('aColor', new THREE.BufferAttribute(planktonColor, 3));
-  const planktonGeometryRef = planktonGeometry;
-  const plankton = new THREE.Points(planktonGeometry, particleMaterial());
-  plankton.frustumCulled = false;
-  scene.add(plankton);
 
-  // ---- bubbles and puffs ----
-  const POOL = 420;
-  const pos = new Float32Array(POOL * 3);
-  const vel = new Float32Array(POOL * 3);
-  const life = new Float32Array(POOL);
-  const maxLife = new Float32Array(POOL);
-  const size = new Float32Array(POOL);
-  const alpha = new Float32Array(POOL);
-  const col = new Float32Array(POOL * 3);
-  const kind = new Uint8Array(POOL); // 0 = free, 1 = bubble, 2 = sand
-  for (let i = 0; i < POOL; i += 1) pos[i * 3 + 1] = -100;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geometry.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  geometry.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
-  geometry.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
-  const points = new THREE.Points(geometry, particleMaterial());
-  points.frustumCulled = false;
-  scene.add(points);
+  // ---- the plankton haze ----
+  const offsets = new Float32Array(PLANKTON_COUNT * 3);
+  const hazePos = new Float32Array(PLANKTON_COUNT * 3);
+  const hazeSize = new Float32Array(PLANKTON_COUNT);
+  const hazeAlpha = new Float32Array(PLANKTON_COUNT);
+  const hazeColor = new Float32Array(PLANKTON_COUNT * 3);
+
+  for (let i = 0; i < PLANKTON_COUNT; i += 1) {
+    const at = i * 3;
+    offsets[at] = (random() - 0.5) * 46;
+    offsets[at + 1] = (random() - 0.5) * 32;
+    offsets[at + 2] = (random() - 0.5) * 46;
+
+    hazeSize[i] = 0.35 + random() * 0.9;
+    hazeAlpha[i] = 0.06 + random() * 0.18;
+
+    // One in five specks is a warm one, the rest cool, so the haze is not uniform.
+    const warm = random() > 0.8;
+    hazeColor[at] = warm ? 0.85 : 0.55;
+    hazeColor[at + 1] = warm ? 0.78 : 0.82;
+    hazeColor[at + 2] = warm ? 0.55 : 0.8;
+  }
+
+  const hazeGeometry = new THREE.BufferGeometry();
+  hazeGeometry.setAttribute('position', new THREE.BufferAttribute(hazePos, 3));
+  hazeGeometry.setAttribute('aSize', new THREE.BufferAttribute(hazeSize, 1));
+  hazeGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(hazeAlpha, 1));
+  hazeGeometry.setAttribute('aColor', new THREE.BufferAttribute(hazeColor, 3));
+
+  const haze = new THREE.Points(hazeGeometry, particleMaterial());
+  haze.frustumCulled = false;
+  scene.add(haze);
+
+  // ---- the bubble and sand pool ----
+  const pos = new Float32Array(POOL_SIZE * 3);
+  const vel = new Float32Array(POOL_SIZE * 3);
+  const life = new Float32Array(POOL_SIZE);
+  const totalLife = new Float32Array(POOL_SIZE);
+  const size = new Float32Array(POOL_SIZE);
+  const alpha = new Float32Array(POOL_SIZE);
+  const col = new Float32Array(POOL_SIZE * 3);
+  const kind = new Uint8Array(POOL_SIZE);
+
+  // Everything starts parked far below the reef.
+  for (let i = 0; i < POOL_SIZE; i += 1) pos[i * 3 + 1] = -100;
+
+  const poolGeometry = new THREE.BufferGeometry();
+  poolGeometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  poolGeometry.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  poolGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  poolGeometry.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+
+  const pool = new THREE.Points(poolGeometry, particleMaterial());
+  pool.frustumCulled = false;
+  scene.add(pool);
 
   let cursor = 0;
-  function spawn(type, x, y, z, vx, vy, vz, seconds, px, r, g, b) {
-    for (let tries = 0; tries < POOL; tries += 1) {
-      const at = (cursor + tries) % POOL;
-      if (kind[at] !== 0) continue;
-      cursor = (at + 1) % POOL;
-      kind[at] = type;
-      pos[at * 3] = x;
-      pos[at * 3 + 1] = y;
-      pos[at * 3 + 2] = z;
-      vel[at * 3] = vx;
-      vel[at * 3 + 1] = vy;
-      vel[at * 3 + 2] = vz;
-      life[at] = seconds;
-      maxLife[at] = seconds;
-      size[at] = px;
-      alpha[at] = 0.8;
-      col[at * 3] = r;
-      col[at * 3 + 1] = g;
-      col[at * 3 + 2] = b;
+
+  /** Take the next free slot, walking the whole pool if it has to. */
+  function spawn(type, x, y, z, vx, vy, vz, seconds, pointSize, r, g, b) {
+    for (let step = 0; step < POOL_SIZE; step += 1) {
+      const slot = (cursor + step) % POOL_SIZE;
+      if (kind[slot] !== FREE) continue;
+
+      cursor = (slot + 1) % POOL_SIZE;
+      kind[slot] = type;
+
+      pos[slot * 3] = x;
+      pos[slot * 3 + 1] = y;
+      pos[slot * 3 + 2] = z;
+      vel[slot * 3] = vx;
+      vel[slot * 3 + 1] = vy;
+      vel[slot * 3 + 2] = vz;
+
+      life[slot] = seconds;
+      totalLife[slot] = seconds;
+      size[slot] = pointSize;
+      alpha[slot] = 0.8;
+      col[slot * 3] = r;
+      col[slot * 3 + 1] = g;
+      col[slot * 3 + 2] = b;
       return;
     }
   }
 
   function bubbleStream(x, y, z, count = 3) {
     for (let i = 0; i < count; i += 1) {
-      spawn(1, x + (random() - 0.5) * 0.5, y + random() * 0.4, z + (random() - 0.5) * 0.5,
-        (random() - 0.5) * 0.15, 1.1 + random() * 1.1, (random() - 0.5) * 0.15,
-        3 + random() * 3, 1.1 + random() * 1.8, 0.72, 0.95, 0.95);
+      spawn(
+        BUBBLE,
+        x + (random() - 0.5) * 0.5,
+        y + random() * 0.4,
+        z + (random() - 0.5) * 0.5,
+        (random() - 0.5) * 0.15,
+        1.1 + random() * 1.1,
+        (random() - 0.5) * 0.15,
+        3 + random() * 3,
+        1.1 + random() * 1.8,
+        0.72, 0.95, 0.95,
+      );
     }
   }
 
-  function puff(x, y, z, color = [0.8, 0.72, 0.55], count = 12) {
+  function puff(x, y, z, colour = [0.8, 0.72, 0.55], count = 12) {
     for (let i = 0; i < count; i += 1) {
-      spawn(2, x + (random() - 0.5) * 0.7, y + (random() - 0.5) * 0.7, z + (random() - 0.5) * 0.7,
-        (random() - 0.5) * 1.6, (random() - 0.2) * 1.4, (random() - 0.5) * 1.6,
-        0.5 + random() * 0.7, 1.4 + random() * 2.4, color[0], color[1], color[2]);
+      spawn(
+        SAND,
+        x + (random() - 0.5) * 0.7,
+        y + (random() - 0.5) * 0.7,
+        z + (random() - 0.5) * 0.7,
+        (random() - 0.5) * 1.6,
+        (random() - 0.2) * 1.4,
+        (random() - 0.5) * 1.6,
+        0.5 + random() * 0.7,
+        1.4 + random() * 2.4,
+        colour[0], colour[1], colour[2],
+      );
     }
   }
 
-  let ventTimer = 0;
-  let playerTimer = 0;
+  let ventClock = 0;
+  let breathClock = 0;
   const chimneyPoint = chimney ?? { x: 80, y: 52, z: 78 };
 
   function update(dt, elapsed, camera, player) {
-    // Plankton: offsets drift a little and wrap in a box around the camera.
-    const cx = camera.position.x;
-    const cy = camera.position.y;
-    const cz = camera.position.z;
-    for (let i = 0; i < PLANKTON; i += 1) {
+    // The haze drifts and wraps inside a 46 by 32 by 46 box centred on the camera.
+    const camX = camera.position.x;
+    const camY = camera.position.y;
+    const camZ = camera.position.z;
+
+    for (let i = 0; i < PLANKTON_COUNT; i += 1) {
       const at = i * 3;
       offsets[at] += Math.sin(elapsed * 0.3 + i) * dt * 0.06;
       offsets[at + 1] += Math.cos(elapsed * 0.22 + i * 0.7) * dt * 0.04;
       offsets[at + 2] += Math.sin(elapsed * 0.26 + i * 1.3) * dt * 0.06;
-      if (offsets[at] > 23) offsets[at] -= 46;
-      if (offsets[at] < -23) offsets[at] += 46;
-      if (offsets[at + 1] > 16) offsets[at + 1] -= 32;
-      if (offsets[at + 1] < -16) offsets[at + 1] += 32;
-      if (offsets[at + 2] > 23) offsets[at + 2] -= 46;
-      if (offsets[at + 2] < -23) offsets[at + 2] += 46;
-      planktonPos[at] = cx + offsets[at];
-      planktonPos[at + 1] = cy + offsets[at + 1];
-      planktonPos[at + 2] = cz + offsets[at + 2];
-    }
-    planktonGeometryRef.attributes.position.needsUpdate = true;
 
-    // Vent and chimney bubble streams.
-    ventTimer += dt;
-    if (ventTimer > 0.12) {
-      ventTimer = 0;
-      for (const vent of vents) {
-        if (Math.abs(vent.x - cx) < 40 && Math.abs(vent.z - cz) < 40) bubbleStream(vent.x, vent.y + 0.3, vent.z, 1);
-      }
-      if (Math.abs(chimneyPoint.x - cx) < 40) bubbleStream(chimneyPoint.x, chimneyPoint.y, chimneyPoint.z, 1);
+      if (offsets[at] > 23) offsets[at] -= 46;
+      else if (offsets[at] < -23) offsets[at] += 46;
+      if (offsets[at + 1] > 16) offsets[at + 1] -= 32;
+      else if (offsets[at + 1] < -16) offsets[at + 1] += 32;
+      if (offsets[at + 2] > 23) offsets[at + 2] -= 46;
+      else if (offsets[at + 2] < -23) offsets[at + 2] += 46;
+
+      hazePos[at] = camX + offsets[at];
+      hazePos[at + 1] = camY + offsets[at + 1];
+      hazePos[at + 2] = camZ + offsets[at + 2];
     }
+    hazeGeometry.attributes.position.needsUpdate = true;
+
+    // Vents and the chimney keep bubbling, but only for vents near enough to be seen.
+    ventClock += dt;
+    if (ventClock > 0.12) {
+      ventClock = 0;
+      for (const vent of vents) {
+        const near = Math.abs(vent.x - camX) < 40 && Math.abs(vent.z - camZ) < 40;
+        if (near) bubbleStream(vent.x, vent.y + 0.3, vent.z, 1);
+      }
+      if (Math.abs(chimneyPoint.x - camX) < 40) {
+        bubbleStream(chimneyPoint.x, chimneyPoint.y, chimneyPoint.z, 1);
+      }
+    }
+
+    // The diver breathes out a couple of bubbles every second and a half.
     if (player && player.headInWater) {
-      playerTimer += dt;
-      if (playerTimer > 1.4) {
-        playerTimer = 0;
+      breathClock += dt;
+      if (breathClock > 1.4) {
+        breathClock = 0;
         bubbleStream(player.x, player.y, player.z, 2);
       }
     }
 
-    for (let i = 0; i < POOL; i += 1) {
-      if (kind[i] === 0) continue;
+    for (let i = 0; i < POOL_SIZE; i += 1) {
+      if (kind[i] === FREE) continue;
+
       life[i] -= dt;
       if (life[i] <= 0) {
-        kind[i] = 0;
+        kind[i] = FREE;
         pos[i * 3 + 1] = -100;
         alpha[i] = 0;
         continue;
       }
+
       const at = i * 3;
-      if (kind[i] === 1) {
+      if (kind[i] === BUBBLE) {
+        // Bubbles accelerate upward and wander as they rise.
         vel[at + 1] += dt * 0.3;
         pos[at] += Math.sin(elapsed * 2 + i) * dt * 0.35;
         pos[at + 2] += Math.cos(elapsed * 1.7 + i) * dt * 0.3;
       } else {
+        // Sand falls, and drags to a stop sideways.
         vel[at + 1] -= dt * 1.4;
         vel[at] *= 0.94;
         vel[at + 2] *= 0.94;
       }
+
       pos[at] += vel[at] * dt;
       pos[at + 1] += vel[at + 1] * dt;
       pos[at + 2] += vel[at + 2] * dt;
-      const k = life[i] / maxLife[i];
-      alpha[i] = kind[i] === 1 ? Math.min(0.85, k * 1.4) : k * 0.7;
+
+      const left = life[i] / totalLife[i];
+      alpha[i] = kind[i] === BUBBLE ? Math.min(0.85, left * 1.4) : left * 0.7;
+
+      // A bubble that reaches the surface is simply gone.
       if (pos[at + 1] > 56) {
-        kind[i] = 0;
+        kind[i] = FREE;
         alpha[i] = 0;
       }
     }
-    geometry.attributes.position.needsUpdate = true;
-    geometry.attributes.aAlpha.needsUpdate = true;
-    geometry.attributes.aSize.needsUpdate = true;
-    geometry.attributes.aColor.needsUpdate = true;
+
+    poolGeometry.attributes.position.needsUpdate = true;
+    poolGeometry.attributes.aAlpha.needsUpdate = true;
+    poolGeometry.attributes.aSize.needsUpdate = true;
+    poolGeometry.attributes.aColor.needsUpdate = true;
   }
 
-  return { update, bubbleStream, puff, plankton };
+  return { update, bubbleStream, puff, plankton: haze };
 }

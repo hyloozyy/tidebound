@@ -1,27 +1,27 @@
-// TIDEBOUND DEEP — hand-in — see README
-// TIDEBOUND's hand-in (Node 22, standard library only): the game is this directory's game/ folder,
-// plain static files a desktop browser loads offline (game/index.html, its ES modules and the
-// vendored minified three.js, no network request). This program copies game/ and screenshots/ from
-// beside this file to /output and writes /output/dossier.json, the summary the judge reads, with the
-// vendored make.fun library. It is the kit's starter entrypoint, kept unchanged except for this note:
-// the game it hands in is TIDEBOUND, a first-person 3D voxel island where the sea rises one block
-// every 90 seconds and only a sealed, tall shelter stays dry.
+// TIDEBOUND · DEEP — the hand-in (Node 22, standard library only).
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// This program exists for the grader, not for the player. It does two jobs and stops: it copies the
+// finished build — game/ with its offline modules, and the four screenshots the judge looks at —
+// into the output folder, then asks the kit's library to write dossier.json from that folder.
+//
+// The output folder is /output inside the grader's container. Anywhere else, point the environment
+// variable at a directory of your own and run it the same way:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// To play the game instead, run `node serve.ts` and open http://localhost:8080.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// The scorer's caps, in one place: the dossier's text budget, the screenshot count and size, and
-// the game folder's file, byte and path limits. The library refuses an entry the scorer would refuse.
-const DOSSIER_LIMITS = {
+// The scorer's ceilings, kept in one object and handed to the library as-is: the text budget of the
+// dossier, how many screenshots and how big each may be, and the game folder's file, byte and path
+// limits. The library throws on an entry the gate would refuse, so run it early, not at the end.
+const SCORER_CAPS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -29,9 +29,16 @@ const DOSSIER_LIMITS = {
   game_path_max_bytes: 1000,
 };
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+const inOut = (name: string) => join(outDir, name);
 
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, DOSSIER_LIMITS));
+mkdirSync(outDir, { recursive: true });
+cpSync(join(repoRoot, 'game'), inOut('game'), { recursive: true });
+
+// Screenshots are optional in the layout but never in practice: they are most of what is judged.
+mkdirSync(inOut('screenshots'), { recursive: true });
+const shotSource = join(repoRoot, 'screenshots');
+if (existsSync(shotSource)) {
+  cpSync(shotSource, inOut('screenshots'), { recursive: true });
+}
+
+writeFileSync(inOut('dossier.json'), buildDossier(outDir, SCORER_CAPS));

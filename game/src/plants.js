@@ -1,32 +1,40 @@
-// TIDEBOUND DEEP — plants — see README
-// The living garden: seagrass blades, kelp fronds, sea fans, anemones and starfish, all painted as
-// small triangle meshes and drawn with instancing. One shader bend sways every plant more at its tip
-// than at its root, each in its own phase, so the whole meadow moves with the swell.
+// TIDEBOUND · DEEP — the living garden (see README).
+// Seagrass, kelp fronds, sea fans, anemones and starfish, each a handful of triangles drawn instanced.
+// One vertex-shader patch bends every plant: the tip sways more than the root, and each clump has its
+// own phase taken from where it stands, so the meadow moves with the swell as one thing.
 
 import * as THREE from '../vendor/three.module.min.js';
 
+/** A ring of upright blades: a quad per blade, narrow at the root and leaning outward at the tip. */
 function bladeGeometry(blades, height, width, spread) {
   const positions = [];
   const indices = [];
-  let base = 0;
+  let first = 0;
+
   for (let b = 0; b < blades; b += 1) {
-    const angle = (b / blades) * Math.PI * 2 + 0.3;
-    const lean = spread * (0.4 + (b % 3) * 0.25);
-    const bx = Math.cos(angle) * 0.05;
-    const bz = Math.sin(angle) * 0.05;
-    const tx = bx + Math.cos(angle) * lean;
-    const tz = bz + Math.sin(angle) * lean;
-    const sx = Math.cos(angle + Math.PI / 2) * width;
-    const sz = Math.sin(angle + Math.PI / 2) * width;
+    const heading = (b / blades) * Math.PI * 2 + 0.3;
+    const reach = spread * (0.4 + (b % 3) * 0.25);
+
+    const rootX = Math.cos(heading) * 0.05;
+    const rootZ = Math.sin(heading) * 0.05;
+    const tipX = rootX + Math.cos(heading) * reach;
+    const tipZ = rootZ + Math.sin(heading) * reach;
+
+    const across = heading + Math.PI / 2;
+    const sideX = Math.cos(across) * width;
+    const sideZ = Math.sin(across) * width;
+
     positions.push(
-      bx - sx, 0, bz - sz,
-      bx + sx, 0, bz + sz,
-      tx + sx * 0.25, height, tz + sz * 0.25,
-      tx - sx * 0.25, height, tz - sz * 0.25,
+      rootX - sideX, 0, rootZ - sideZ,
+      rootX + sideX, 0, rootZ + sideZ,
+      tipX + sideX * 0.25, height, tipZ + sideZ * 0.25,
+      tipX - sideX * 0.25, height, tipZ - sideZ * 0.25,
     );
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    base += 4;
+
+    indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    first += 4;
   }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -34,23 +42,33 @@ function bladeGeometry(blades, height, width, spread) {
   return geometry;
 }
 
+/** A sea fan: two crossed rows of ribs, each rib a triangle off the stem. */
 function fanGeometry() {
   const positions = [];
   const indices = [];
   const ribs = 7;
+
   for (let plane = 0; plane < 2; plane += 1) {
     const base = positions.length / 3;
+
     for (let i = 0; i <= ribs; i += 1) {
-      const a = -Math.PI * 0.62 + (i / ribs) * Math.PI * 1.24;
-      const r = 0.55 + (i % 2) * 0.18;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r + 0.25;
-      positions.push(plane === 0 ? x : 0, y, plane === 0 ? 0 : x);
+      const angle = -Math.PI * 0.62 + (i / ribs) * Math.PI * 1.24;
+      const length = 0.55 + (i % 2) * 0.18;
+      const out = Math.cos(angle) * length;
+      const up = Math.sin(angle) * length + 0.25;
+      // The two planes are the same fan stood on the other axis.
+      positions.push(plane === 0 ? out : 0, up, plane === 0 ? 0 : out);
     }
-    for (let i = 0; i < ribs; i += 1) indices.push(base + i, base + i + 1, base + ribs + 1);
+
+    for (let i = 0; i < ribs; i += 1) {
+      indices.push(base + i, base + i + 1, base + ribs + 1);
+    }
+
+    // The stem: one more vertex closes the fan at its root.
     positions.push(0, 0, 0);
     indices.push(base, base + ribs + 1, base + ribs + 2);
   }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -62,15 +80,23 @@ function anemoneGeometry() {
   return bladeGeometry(8, 0.55, 0.055, 0.34);
 }
 
+/** A starfish: ten rim points alternating long and short around a raised centre. */
 function starfishGeometry() {
   const positions = [0, 0.01, 0];
   const indices = [];
-  for (let i = 0; i < 10; i += 1) {
-    const a = (i / 10) * Math.PI * 2;
-    const r = i % 2 === 0 ? 0.45 : 0.17;
-    positions.push(Math.cos(a) * r, 0.01 + (i % 2 === 0 ? 0.06 : 0.02), Math.sin(a) * r);
+  const points = 10;
+
+  for (let i = 0; i < points; i += 1) {
+    const angle = (i / points) * Math.PI * 2;
+    const arm = i % 2 === 0;
+    const radius = arm ? 0.45 : 0.17;
+    positions.push(Math.cos(angle) * radius, 0.01 + (arm ? 0.06 : 0.02), Math.sin(angle) * radius);
   }
-  for (let i = 1; i <= 10; i += 1) indices.push(0, i, i === 10 ? 1 : i + 1);
+
+  for (let i = 1; i <= points; i += 1) {
+    indices.push(0, i, i === points ? 1 : i + 1);
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -86,60 +112,75 @@ const TYPES = {
   starfish: { geometry: starfishGeometry, sway: 0 },
 };
 
+/** Lambert shading plus a bend applied after three.js has built `transformed`. */
 function swayMaterial(uniforms, amount) {
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.35 });
+
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
-    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+
+    const bend = `
        #ifdef USE_INSTANCING
          vec4 plantOrigin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
          float bend = max(transformed.y, 0.0);
          float phase = plantOrigin.x * 0.55 + plantOrigin.z * 0.4;
          transformed.x += sin(uTime * 1.25 + phase) * bend * bend * ${amount.toFixed(3)};
          transformed.z += cos(uTime * 1.05 + phase * 1.3) * bend * bend * ${(amount * 0.7).toFixed(3)};
-       #endif`,
+       #endif`;
+
+    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\n${bend}`,
     );
   };
+
   material.customProgramCacheKey = () => `plant-${amount}`;
   return material;
 }
 
-/** Build every plant type into its own instanced mesh, and return a group to add to the scene. */
+/** Build one instanced mesh per plant type and hand back a group plus a clock to tick. */
 export function createPlants(scene, plants) {
   const uniforms = { uTime: { value: 0 } };
   const group = new THREE.Group();
-  const color = new THREE.Color();
+
+  const tint = new THREE.Color();
   const matrix = new THREE.Matrix4();
-  const quaternion = new THREE.Quaternion();
-  const position = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const byType = new Map();
+  const facing = new THREE.Quaternion();
+  const at = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  const grouped = new Map();
   for (const plant of plants) {
-    if (!byType.has(plant.type)) byType.set(plant.type, []);
-    byType.get(plant.type).push(plant);
+    if (!grouped.has(plant.type)) grouped.set(plant.type, []);
+    grouped.get(plant.type).push(plant);
   }
-  for (const [type, list] of byType) {
+
+  for (const [type, list] of grouped) {
     const def = TYPES[type];
     if (!def || list.length === 0) continue;
+
     const mesh = new THREE.InstancedMesh(def.geometry(), swayMaterial(uniforms, def.sway), list.length);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    list.forEach((p, i) => {
-      position.set(p.x, p.y, p.z);
-      quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.phase);
-      scale.setScalar(p.scale ?? 1);
-      matrix.compose(position, quaternion, scale);
+
+    list.forEach((plant, i) => {
+      at.set(plant.x, plant.y, plant.z);
+      facing.setFromAxisAngle(up, plant.phase);
+      size.setScalar(plant.scale ?? 1);
+      matrix.compose(at, facing, size);
       mesh.setMatrixAt(i, matrix);
-      color.set(p.color ?? '#6d9258');
-      mesh.setColorAt(i, color);
+      tint.set(plant.color ?? '#6d9258');
+      mesh.setColorAt(i, tint);
     });
+
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     group.add(mesh);
   }
+
   scene.add(group);
+
   return {
     group,
     update(dt) {

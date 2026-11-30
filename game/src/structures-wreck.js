@@ -1,80 +1,105 @@
-// TIDEBOUND DEEP — wreck — see README
-// A sunken wooden wreck on a flat shelf east of the shell house: a ribbed hull half-buried in sand,
-// its side stove in, a broken mast leaning over the reef, lashed crates and a chest of pearls in the
-// hold. Built from driftwood planks with a few glow-ore lanterns the crew left burning.
+// TIDEBOUND · DEEP — the wreck (see README).
+// East of the shell house, on a flat shelf, a wooden wreck lies half swallowed by sand: ribs and
+// planking along its length, the port side stove in toward the bow, a snapped mast leaning over the
+// reef with a rope of planks hanging off it, crates in the hold and two chests of pearls. A few
+// glow-ore lanterns and a jelly still burn where the crew left them.
 
 import { AIR, CHEST, DRIFTWOOD, GLOW_ORE, LANTERN_JELLY, SAND, SPONGE } from './block-registry.js';
 
 export function buildWreck(world, seed, random) {
-  const wx = 118;
-  const wz = 98;
-  const base = world.surfaceY(wx, wz) + 1;
-  const set = (x, y, z, id) => world.set(x, y, z, id, false);
+  const centreX = 118;
+  const centreZ = 98;
+  const keel = world.surfaceY(centreX, centreZ) + 1;
+  const put = (x, y, z, id) => world.set(x, y, z, id, false);
 
-  // Scour a shallow hollow so the wreck settles into the sand.
-  for (let dz = -7; dz <= 7; dz += 1) {
-    for (let dx = -9; dx <= 9; dx += 1) {
-      const d = Math.hypot(dx / 9, dz / 7);
-      if (d > 1) continue;
-      for (let y = base - 1; y <= base + 1; y += 1) set(wx + dx, y, wz + dz, AIR);
-      set(wx + dx, base - 1, wz + dz, d > 0.72 ? DRIFTWOOD : SAND);
+  // Scour a shallow bowl first, so the hull sits down in the floor rather than on top of it.
+  for (let offsetZ = -7; offsetZ <= 7; offsetZ += 1) {
+    for (let offsetX = -9; offsetX <= 9; offsetX += 1) {
+      const distance = Math.hypot(offsetX / 9, offsetZ / 7);
+      if (distance > 1) continue;
+      const x = centreX + offsetX;
+      const z = centreZ + offsetZ;
+      for (let y = keel - 1; y <= keel + 1; y += 1) put(x, y, z, AIR);
+      put(x, keel - 1, z, distance > 0.72 ? DRIFTWOOD : SAND);
     }
   }
 
-  // Hull: ribs along the length, planked over, with the starboard side torn away.
-  const length = 18;
-  for (let i = 0; i < length; i += 1) {
-    const x = wx - 8 + i;
-    const taper = 1 - Math.abs(i - 8) / 12;
-    const half = 1.4 + taper * 2.2;
-    const tilt = Math.round(Math.sin(i * 0.24) * 0.8);
-    for (let dz = -Math.ceil(half); dz <= Math.ceil(half); dz += 1) {
-      const edge = Math.abs(dz) > half - 1.2;
-      for (let dy = 0; dy <= 4; dy += 1) {
-        const side = dy === 0 || edge;
-        if (!side) continue;
-        // The port side is stove in toward the bow.
-        if (dz > 1 && i > 10 && dy < 3) continue;
-        set(x, base + dy + tilt, wz + dz, DRIFTWOOD);
+  // The hull: ribs up the length, planked along the sides, tapering at bow and stern.
+  const ribs = 18;
+  for (let step = 0; step < ribs; step += 1) {
+    const x = centreX - 8 + step;
+    const taper = 1 - Math.abs(step - 8) / 12;
+    const halfWidth = 1.4 + taper * 2.2;
+    const list = Math.round(Math.sin(step * 0.24) * 0.8);
+    const spread = Math.ceil(halfWidth);
+
+    for (let offsetZ = -spread; offsetZ <= spread; offsetZ += 1) {
+      const atEdge = Math.abs(offsetZ) > halfWidth - 1.2;
+      for (let rise = 0; rise <= 4; rise += 1) {
+        const onShell = rise === 0 || atEdge;
+        if (!onShell) continue;
+        // The torn-away side: a hole toward the bow on the starboard quarter.
+        if (offsetZ > 1 && step > 10 && rise < 3) continue;
+        put(x, keel + rise + list, centreZ + offsetZ, DRIFTWOOD);
       }
     }
-    // Deck beams spanning the hull.
-    if (i % 3 === 0) {
-      for (let dz = -Math.floor(half); dz <= Math.floor(half); dz += 1) set(x, base + 4 + tilt, wz + dz, DRIFTWOOD);
+
+    // Deck beams every third rib.
+    if (step % 3 === 0) {
+      for (let offsetZ = -Math.floor(halfWidth); offsetZ <= Math.floor(halfWidth); offsetZ += 1) {
+        put(x, keel + 4 + list, centreZ + offsetZ, DRIFTWOOD);
+      }
     }
   }
 
-  // The broken mast leaning over the port rail.
-  for (let i = 0; i < 9; i += 1) {
-    set(wx + 2 + Math.floor(i * 0.5), base + 4 + i, wz - 1 - Math.floor(i * 0.35), DRIFTWOOD);
+  // Mast, snapped short, leaning off the port rail.
+  for (let segment = 0; segment < 9; segment += 1) {
+    put(
+      centreX + 2 + Math.floor(segment * 0.5),
+      keel + 4 + segment,
+      centreZ - 1 - Math.floor(segment * 0.35),
+      DRIFTWOOD,
+    );
   }
-  set(wx + 7, base + 13, wz - 5, LANTERN_JELLY);
-  // Rigging: a rope of planks back down to the hull.
-  for (let i = 0; i < 6; i += 1) set(wx + 6 - i, base + 12 - i, wz - 4 + i, DRIFTWOOD);
+  put(centreX + 7, keel + 13, centreZ - 5, LANTERN_JELLY);
 
-  // Crates and the chest in the hold, just visible through the broken side.
-  const crates = [
-    [wx - 3, base + 1, wz + 1],
-    [wx - 2, base + 1, wz + 2],
-    [wx - 3, base + 2, wz + 2],
-    [wx + 4, base + 1, wz - 1],
+  // Rigging: a slack line of planks running back down to the deck.
+  for (let knot = 0; knot < 6; knot += 1) {
+    put(centreX + 6 - knot, keel + 12 - knot, centreZ - 4 + knot, DRIFTWOOD);
+  }
+
+  // Cargo in the hold, just visible through the broken side.
+  const cargo = [
+    [centreX - 3, keel + 1, centreZ + 1],
+    [centreX - 2, keel + 1, centreZ + 2],
+    [centreX - 3, keel + 2, centreZ + 2],
+    [centreX + 4, keel + 1, centreZ - 1],
   ];
-  for (const [x, y, z] of crates) set(x, y, z, DRIFTWOOD);
-  set(wx - 3, base + 1, wz + 2, CHEST);
-  set(wx + 5, base + 1, wz + 2, SPONGE);
-  set(wx - 6, base + 1, wz - 2, CHEST);
+  for (const [x, y, z] of cargo) put(x, y, z, DRIFTWOOD);
+  put(centreX - 3, keel + 1, centreZ + 2, CHEST);
+  put(centreX + 5, keel + 1, centreZ + 2, SPONGE);
+  put(centreX - 6, keel + 1, centreZ - 2, CHEST);
 
-  // A little debris and a lantern on the sand.
-  for (let i = 0; i < 10; i += 1) {
-    const x = wx + Math.floor((random() - 0.5) * 26);
-    const z = wz + Math.floor((random() - 0.5) * 20);
-    if (!world.isSolid(x, world.surfaceY(x, z) + 1, z)) set(x, world.surfaceY(x, z) + 1, z, DRIFTWOOD);
+  // Debris scattered over the sand, and one lantern standing free of the hull.
+  for (let piece = 0; piece < 10; piece += 1) {
+    const x = centreX + Math.floor((random() - 0.5) * 26);
+    const z = centreZ + Math.floor((random() - 0.5) * 20);
+    const y = world.surfaceY(x, z) + 1;
+    if (!world.isSolid(x, y, z)) put(x, y, z, DRIFTWOOD);
   }
-  const lx = wx - 10;
-  const lz = wz + 4;
-  const ly = world.surfaceY(lx, lz) + 1;
-  set(lx, ly, lz, GLOW_ORE);
-  set(lx, ly + 1, lz, GLOW_ORE);
 
-  return { x: wx, z: wz, chests: [{ x: wx - 3, y: base + 1, z: wz + 2 }, { x: wx - 6, y: base + 1, z: wz - 2 }] };
+  const lampX = centreX - 10;
+  const lampZ = centreZ + 4;
+  const lampY = world.surfaceY(lampX, lampZ) + 1;
+  put(lampX, lampY, lampZ, GLOW_ORE);
+  put(lampX, lampY + 1, lampZ, GLOW_ORE);
+
+  return {
+    x: centreX,
+    z: centreZ,
+    chests: [
+      { x: centreX - 3, y: keel + 1, z: centreZ + 2 },
+      { x: centreX - 6, y: keel + 1, z: centreZ - 2 },
+    ],
+  };
 }
